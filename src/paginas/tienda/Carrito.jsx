@@ -34,6 +34,8 @@ function Carrito({ productos = productosIniciales, sesion, onCompraRealizada }) 
     const [boletaConfirmada, setBoletaConfirmada] = useState(null)
     const [errorCompra, setErrorCompra] = useState('')
     const [pagando, setPagando] = useState(false)
+    const [entrega, setEntrega] = useState({ destinatario: '', direccion: '', region: '', comuna: '', telefono: '' })
+    const [resultadoPago, setResultadoPago] = useState('APROBADO')
 
     useEffect(() => {
         guardarCarrito(carrito)
@@ -101,13 +103,23 @@ function Carrito({ productos = productosIniciales, sesion, onCompraRealizada }) 
             return
         }
 
+        const datosEntrega = Object.fromEntries(Object.entries(entrega).map(([campo, valor]) => [campo, valor.trim()]))
+        if (Object.values(datosEntrega).some(valor => !valor)) {
+            setErrorCompra('Completa todos los datos de entrega.')
+            return
+        }
+        if (!/^(?:\+56)?[2-9][0-9]{8}$/.test(datosEntrega.telefono)) {
+            setErrorCompra('Ingrese un teléfono chileno válido, sin espacios.')
+            return
+        }
+
         pagandoRef.current = true
         setPagando(true)
         setErrorCompra('')
         setBoletaConfirmada(null)
 
         try {
-            const boleta = await crearBoleta(carrito, cuponAplicado)
+            const boleta = await crearBoleta(carrito, cuponAplicado, datosEntrega, resultadoPago)
             if (!boleta || boleta.id == null) {
                 throw new Error('El servidor no confirmó la compra. Revisa tus compras antes de reintentar.')
             }
@@ -118,6 +130,8 @@ function Carrito({ productos = productosIniciales, sesion, onCompraRealizada }) 
             setCarrito(carritoVacio)
             setCuponAplicado('')
             setCodigoCupon('')
+            setEntrega({ destinatario: '', direccion: '', region: '', comuna: '', telefono: '' })
+            setResultadoPago('APROBADO')
             setBoletaConfirmada(boleta)
             // La actualización del inventario no debe invalidar una compra ya confirmada.
             try {
@@ -257,6 +271,37 @@ function Carrito({ productos = productosIniciales, sesion, onCompraRealizada }) 
                                     {formatearPrecio(total)}
                                 </strong>
                             </div>
+
+                            <fieldset className="mt-3" disabled={pagando}>
+                                <legend className="h5">Datos de entrega</legend>
+                                <label htmlFor="entrega-destinatario" className="form-label mt-2">Destinatario</label>
+                                <input id="entrega-destinatario" className="form-control" type="text"
+                                    maxLength={150} required value={entrega.destinatario}
+                                    onChange={evento => setEntrega(actual => ({ ...actual, destinatario: evento.target.value }))} />
+                                <label htmlFor="entrega-direccion" className="form-label mt-2">Dirección</label>
+                                <input id="entrega-direccion" className="form-control" type="text"
+                                    maxLength={300} required value={entrega.direccion}
+                                    onChange={evento => setEntrega(actual => ({ ...actual, direccion: evento.target.value }))} />
+                                <label htmlFor="entrega-region" className="form-label mt-2">Región</label>
+                                <input id="entrega-region" className="form-control" type="text"
+                                    maxLength={100} required value={entrega.region}
+                                    onChange={evento => setEntrega(actual => ({ ...actual, region: evento.target.value }))} />
+                                <label htmlFor="entrega-comuna" className="form-label mt-2">Comuna</label>
+                                <input id="entrega-comuna" className="form-control" type="text"
+                                    maxLength={100} required value={entrega.comuna}
+                                    onChange={evento => setEntrega(actual => ({ ...actual, comuna: evento.target.value }))} />
+                                <label htmlFor="entrega-telefono" className="form-label mt-2">Teléfono</label>
+                                <input id="entrega-telefono" className="form-control" type="tel"
+                                    maxLength={12} required value={entrega.telefono}
+                                    onChange={evento => setEntrega(actual => ({ ...actual, telefono: evento.target.value }))} />
+                                <label htmlFor="resultado-pago" className="form-label mt-3">Resultado del pago simulado</label>
+                                <select id="resultado-pago" className="form-select" value={resultadoPago}
+                                    onChange={evento => setResultadoPago(evento.target.value)}>
+                                    <option value="APROBADO">Aprobado</option>
+                                    <option value="RECHAZADO">Rechazado</option>
+                                </select>
+                                <p className="form-text">Simulación: no se realiza ningún cobro real.</p>
+                            </fieldset>
 
                             <button
                                 type="button"

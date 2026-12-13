@@ -11,6 +11,13 @@ function prepararSesion() {
     localStorage.setItem('sesion', JSON.stringify({ accessToken: 'token-prueba' }))
 }
 
+const entregaPrueba = { destinatario: 'Cliente Prueba', direccion: 'Calle 123', region: 'Metropolitana', comuna: 'Melipilla', telefono: '+56912345678' }
+function completarEntrega() {
+    for (const [campo, etiqueta] of Object.entries({ destinatario: 'Destinatario', direccion: 'Dirección', region: 'Región', comuna: 'Comuna', telefono: 'Teléfono' })) {
+        fireEvent.change(screen.getByLabelText(etiqueta), { target: { value: entregaPrueba[campo] } })
+    }
+}
+
 const productoPrueba = {
     codigo: 'TC001',
     nombre: 'Torta Cuadrada de Chocolate',
@@ -126,8 +133,9 @@ describe('C07 - Página del carrito', () => {
         crearBoleta.mockReturnValue(new Promise(resolve => { confirmar = resolve }))
         renderizarCarrito()
 
+        completarEntrega()
         fireEvent.click(screen.getByRole('button', { name: 'PAGAR' }))
-        expect(crearBoleta).toHaveBeenCalledWith([productoPrueba], '')
+        expect(crearBoleta).toHaveBeenCalledWith([productoPrueba], '', entregaPrueba, 'APROBADO')
         expect(screen.getByRole('button', { name: 'Procesando compra...' })).toBeDisabled()
         expect(JSON.parse(localStorage.getItem('carrito'))).toHaveLength(1)
 
@@ -143,6 +151,7 @@ describe('C07 - Página del carrito', () => {
         crearBoleta.mockRejectedValue({ response: { status: 409, data: { mensaje: 'Sin stock disponible' } } })
         renderizarCarrito()
 
+        completarEntrega()
         fireEvent.click(screen.getByRole('button', { name: 'PAGAR' }))
         expect(await screen.findByRole('alert')).toHaveTextContent('Sin stock disponible')
         expect(JSON.parse(localStorage.getItem('carrito'))).toHaveLength(1)
@@ -153,6 +162,7 @@ describe('C07 - Página del carrito', () => {
         prepararCarrito()
         prepararSesion()
         renderizarCarrito(undefined, { rol: 'ADMINISTRADOR' })
+        completarEntrega()
         fireEvent.click(screen.getByRole('button', { name: 'PAGAR' }))
         expect(screen.getByRole('alert')).toHaveTextContent('Solo una cuenta de cliente')
         expect(crearBoleta).not.toHaveBeenCalled()
@@ -165,8 +175,9 @@ describe('C07 - Página del carrito', () => {
         renderizarCarrito()
         fireEvent.change(screen.getByLabelText('Código de descuento'), { target: { value: 'FELICES10' } })
         fireEvent.click(screen.getByRole('button', { name: 'Aplicar cupón' }))
+        completarEntrega()
         fireEvent.click(screen.getByRole('button', { name: 'PAGAR' }))
-        expect(crearBoleta).toHaveBeenCalledWith([productoPrueba], 'felices10')
+        expect(crearBoleta).toHaveBeenCalledWith([productoPrueba], 'felices10', entregaPrueba, 'APROBADO')
         expect(await screen.findByText(/Boleta N.º 18/)).toBeInTheDocument()
     })
 
@@ -296,4 +307,32 @@ describe('C07 - Página del carrito', () => {
             within(resumen).getByText('$86.400')
         ).toBeInTheDocument()
     })
+    it('conserva carrito y entrega al rechazar el pago y permite reintentar', async () => {
+        prepararCarrito()
+        prepararSesion()
+        crearBoleta.mockRejectedValueOnce({ response: { status: 422, data: { codigo: 'PAGO_RECHAZADO', mensaje: 'El pago simulado fue rechazado.' } } })
+        crearBoleta.mockResolvedValueOnce({ id: 19, total: 90000 })
+        renderizarCarrito()
+        completarEntrega()
+        fireEvent.change(screen.getByLabelText('Resultado del pago simulado'), { target: { value: 'RECHAZADO' } })
+        fireEvent.click(screen.getByRole('button', { name: 'PAGAR' }))
+        expect(await screen.findByRole('alert')).toHaveTextContent('El pago simulado fue rechazado.')
+        expect(crearBoleta).toHaveBeenCalledWith([productoPrueba], '', entregaPrueba, 'RECHAZADO')
+        expect(JSON.parse(localStorage.getItem('carrito'))).toEqual([productoPrueba])
+        expect(screen.getByLabelText('Dirección')).toHaveValue(entregaPrueba.direccion)
+        fireEvent.change(screen.getByLabelText('Resultado del pago simulado'), { target: { value: 'APROBADO' } })
+        fireEvent.click(screen.getByRole('button', { name: 'PAGAR' }))
+        expect(await screen.findByText(/Boleta N.º 19/)).toBeInTheDocument()
+        expect(JSON.parse(localStorage.getItem('carrito'))).toEqual([])
+    })
+
+    it('impide pagar sin datos de entrega', () => {
+        prepararCarrito()
+        prepararSesion()
+        renderizarCarrito()
+        fireEvent.click(screen.getByRole('button', { name: 'PAGAR' }))
+        expect(screen.getByRole('alert')).toHaveTextContent('Completa todos los datos de entrega.')
+        expect(crearBoleta).not.toHaveBeenCalled()
+    })
+
 })
