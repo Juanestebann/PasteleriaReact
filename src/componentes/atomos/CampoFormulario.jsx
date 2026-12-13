@@ -1,34 +1,64 @@
-// Átomo: un campo de formulario con su etiqueta y su mensaje de error.
+// Átomo: un campo de formulario con su etiqueta, su ayuda y su mensaje de error.
 // Reemplaza el bloque que se repetía en todos los formularios HTML:
 //   <section class="campo-formulario"> <label> <input> <p class="mensaje-error"> </section>
 //
 // Si tipo es "select", las opciones se pasan como children.
+// S4-04: también acepta tipo "textarea", valida al salir del campo (onBlur),
+// enlaza la ayuda con aria-describedby y marca los obligatorios con aria-required.
 function CampoFormulario({
     id,
     etiqueta,
     tipo = 'text',
     valor,
     onChange,
+    onBlur,
     error = '',
     placeholder,
     autoComplete,
     maxLength,
+    inputMode,
     disabled = false,
+    requerido = false,
     modificado = false,
     ayuda = '',
+    filas = 4,
     children,
 }) {
     const idError = `error-${id}`
+    const idAyuda = `ayuda-${id}`
 
-    // Propiedades comunes para input y select
+    // El lector de pantalla lee la ayuda y, si hay, el error del campo
+    const descripciones = [ayuda ? idAyuda : null, error ? idError : null].filter(Boolean).join(' ')
+
+    // Propiedades comunes para input, select y textarea
     const propiedades = {
         id,
         name: id,
         value: valor,
         onChange,
+        onBlur,
         disabled,
+        autoComplete,
         'aria-invalid': Boolean(error),
-        'aria-describedby': error ? idError : undefined,
+        'aria-required': requerido || undefined,
+        'aria-describedby': descripciones || undefined,
+    }
+
+    let control
+    if (tipo === 'select') {
+        control = <select {...propiedades}>{children}</select>
+    } else if (tipo === 'textarea') {
+        control = <textarea {...propiedades} placeholder={placeholder} maxLength={maxLength} rows={filas} />
+    } else {
+        control = (
+            <input
+                {...propiedades}
+                type={tipo}
+                placeholder={placeholder}
+                maxLength={maxLength}
+                inputMode={inputMode}
+            />
+        )
     }
 
     return (
@@ -43,19 +73,13 @@ function CampoFormulario({
                 <label htmlFor={id}>{etiqueta}</label>
             )}
 
-            {tipo === 'select' ? (
-                <select {...propiedades}>{children}</select>
-            ) : (
-                <input
-                    {...propiedades}
-                    type={tipo}
-                    placeholder={placeholder}
-                    autoComplete={autoComplete}
-                    maxLength={maxLength}
-                />
-            )}
+            {control}
 
-            {ayuda && <small className="ayuda-campo">{ayuda}</small>}
+            {ayuda && (
+                <small className="ayuda-campo" id={idAyuda}>
+                    {ayuda}
+                </small>
+            )}
 
             {/* role="alert" hace que el lector de pantalla anuncie el error */}
             <p className="mensaje-error" id={idError} role={error ? 'alert' : undefined}>

@@ -161,3 +161,30 @@ export function validarUsuario(datos, { modo = 'registro', usuariosExistentes = 
 
     return errores
 }
+
+// ---------- Contacto (S4-04) ----------
+
+// Formulario de contacto: nombre y mensaje obligatorios, asunto opcional.
+// Usa la misma regla de correo que el registro (dominios permitidos).
+export function validarContacto({ nombre, correo, asunto, mensaje }) {
+    const errores = {}
+    const agregar = (campo, error) => {
+        if (error) errores[campo] = error
+    }
+
+    const textoNombre = String(nombre).trim()
+    if (textoNombre === '') agregar('nombre', 'El nombre es obligatorio.')
+    else if (textoNombre.length < 3) agregar('nombre', 'El nombre debe tener al menos 3 caracteres.')
+    else if (textoNombre.length > 100) agregar('nombre', 'El nombre no puede superar los 100 caracteres.')
+
+    agregar('correo', validarCorreo(correo))
+
+    if (String(asunto).trim().length > 100) agregar('asunto', 'El asunto no puede superar los 100 caracteres.')
+
+    const textoMensaje = String(mensaje).trim()
+    if (textoMensaje === '') agregar('mensaje', 'El mensaje es obligatorio.')
+    else if (textoMensaje.length < 10) agregar('mensaje', 'El mensaje debe tener al menos 10 caracteres.')
+    else if (textoMensaje.length > 500) agregar('mensaje', 'El mensaje no puede superar los 500 caracteres.')
+
+    return errores
+}

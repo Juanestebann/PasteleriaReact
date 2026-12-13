@@ -2,10 +2,20 @@
 // Antes cargarRegiones() y cargarComunas() estaban copiadas en 3 archivos JS.
 // Ahora la lista viene de datos/ubicaciones.js y este componente se reutiliza
 // en el registro y en el administrador de usuarios.
+// S4-04: valida al salir de cada select (onSalir), marca ambos como obligatorios
+// y acepta el autocompletado del navegador (address-level1 / address-level2).
 import CampoFormulario from '../atomos/CampoFormulario'
 import { regiones, obtenerComunas } from '../../datos/ubicaciones'
 
-function SelectorRegionComuna({ region, comuna, onCambiar, errores = {}, modificados = {} }) {
+function SelectorRegionComuna({
+    region,
+    comuna,
+    onCambiar,
+    onSalir,
+    errores = {},
+    modificados = {},
+    autocompletar = true,
+}) {
     // Las comunas se calculan a partir de la región elegida
     const comunas = obtenerComunas(region)
 
@@ -23,8 +33,11 @@ function SelectorRegionComuna({ region, comuna, onCambiar, errores = {}, modific
                 tipo="select"
                 valor={region}
                 onChange={cambiarRegion}
+                onBlur={onSalir ? () => onSalir('region') : undefined}
                 error={errores.region}
                 modificado={modificados.region}
+                autoComplete={autocompletar ? 'address-level1' : 'off'}
+                requerido
             >
                 <option value="">Seleccione una región</option>
                 {regiones.map((r) => (
@@ -40,8 +53,13 @@ function SelectorRegionComuna({ region, comuna, onCambiar, errores = {}, modific
                 tipo="select"
                 valor={comuna}
                 onChange={(evento) => onCambiar('comuna', evento.target.value)}
+                onBlur={onSalir ? () => onSalir('comuna') : undefined}
                 error={errores.comuna}
                 modificado={modificados.comuna}
+                autoComplete={autocompletar ? 'address-level2' : 'off'}
+                disabled={!region}
+                ayuda={region ? '' : 'Primero elija una región.'}
+                requerido
             >
                 <option value="">Seleccione una comuna</option>
                 {comunas.map((c) => (

@@ -5,30 +5,35 @@
 //   - Si devuelve un texto, es el mensaje de error que se muestra.
 //   - Si devuelve false, se muestra el mensaje de credenciales incorrectas.
 //   - Cualquier otro valor significa que el inicio de sesión fue correcto.
+// S4-04: valida cada campo al salir de él y lleva el foco al primer error al enviar.
 import { useState } from 'react'
 import CampoFormulario from '../atomos/CampoFormulario'
 import { validarLogin } from '../../utils/validaciones'
+import { useValidacionFormulario } from '../../utils/useValidacionFormulario'
 
 function FormularioLogin({ onIniciarSesion }) {
     const [datos, setDatos] = useState({ correo: '', contrasena: '' })
-    const [errores, setErrores] = useState({})
     const [errorGeneral, setErrorGeneral] = useState('')
     const [enviando, setEnviando] = useState(false)
+    const { errores, alCambiar, alSalir, validarTodo } = useValidacionFormulario(validarLogin)
 
     // Un solo manejador para todos los campos: usa el "name" del input
     function actualizarCampo(evento) {
         const { name, value } = evento.target
-        setDatos((actual) => ({ ...actual, [name]: value }))
-        setErrores((actual) => ({ ...actual, [name]: '' }))
+        const nuevos = { ...datos, [name]: value }
+        setDatos(nuevos)
+        alCambiar(name, nuevos)
         setErrorGeneral('')
+    }
+
+    function salirDelCampo(evento) {
+        alSalir(evento.target.name, datos)
     }
 
     async function enviarFormulario(evento) {
         evento.preventDefault()
-
-        const nuevosErrores = validarLogin(datos)
-        setErrores(nuevosErrores)
-        if (Object.keys(nuevosErrores).length > 0) return
+        if (enviando) return
+        if (!validarTodo(datos)) return
 
         setEnviando(true)
         const resultado = await onIniciarSesion({
@@ -52,10 +57,13 @@ function FormularioLogin({ onIniciarSesion }) {
                 tipo="email"
                 valor={datos.correo}
                 onChange={actualizarCampo}
+                onBlur={salirDelCampo}
                 error={errores.correo}
                 placeholder="tu@email.com"
                 autoComplete="email"
+                inputMode="email"
                 maxLength={100}
+                requerido
             />
 
             <CampoFormulario
@@ -64,9 +72,12 @@ function FormularioLogin({ onIniciarSesion }) {
                 tipo="password"
                 valor={datos.contrasena}
                 onChange={actualizarCampo}
+                onBlur={salirDelCampo}
                 error={errores.contrasena}
                 placeholder="Tu contraseña"
                 autoComplete="current-password"
+                maxLength={10}
+                requerido
             />
 
             <p id="error-login" className="mensaje-error" role={errorGeneral ? 'alert' : undefined}>

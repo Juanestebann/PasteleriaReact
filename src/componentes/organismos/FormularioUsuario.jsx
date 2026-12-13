@@ -5,10 +5,16 @@
 //
 // En la versión HTML esto eran 3 archivos (registro.js, nuevo-usuario.js y editar-usuario.js)
 // con ~3.000 líneas que repetían las mismas validaciones y la lista de regiones.
-import { useEffect, useState } from 'react'
+//
+// S4-04: cada campo se valida al salir de él y, desde ahí, mientras se escribe.
+// Los campos tienen ayuda (formato esperado), aria-required y el autocompletado correcto:
+// en el registro el navegador puede sugerir los datos del propio usuario;
+// en el panel (nuevo/editar) se desactiva, porque el administrador escribe datos de otra persona.
+import { useCallback, useEffect, useRef, useState } from 'react'
 import CampoFormulario from '../atomos/CampoFormulario'
 import SelectorRegionComuna from '../moleculas/SelectorRegionComuna'
-import { validarUsuario } from '../../utils/validaciones'
+import { validarUsuario, DOMINIOS_PERMITIDOS } from '../../utils/validaciones'
+import { useValidacionFormulario, enfocarPrimerError } from '../../utils/useValidacionFormulario'
 import { camposModificados } from '../../utils/usuarios'
 import { mensajeDeError, erroresDeCampos } from '../../servicios/errores'
 
@@ -65,7 +71,8 @@ function FormularioUsuario({
     onCambio,
 }) {
     const [datos, setDatos] = useState({ ...usuarioVacio, ...usuarioInicial, confirmarContrasena: '' })
-    const [errores, setErrores] = useState({})
+    // Copia siempre al día de los datos: región y comuna cambian dos veces seguidas
+    const datosActuales = useRef(datos)
     const [guardado, setGuardado] = useState(false)
     // S3-09: estado mientras se espera a la API y mensaje general de error (409, sin conexión...)
     const [enviando, setEnviando] = useState(false)
@@ -74,6 +81,15 @@ function FormularioUsuario({
     const { idFormulario, clase } = configuracionPorModo[modo]
     const esAdmin = modo !== 'registro'
     const pideContrasena = modo !== 'editar'
+
+    const validar = useCallback(
+        (valores) => validarUsuario(valores, { modo, usuariosExistentes }),
+        [modo, usuariosExistentes]
+    )
+    const { errores, setErrores, alCambiar, alSalir, validarTodo } = useValidacionFormulario(validar)
+
+    // En el panel no se sugieren los datos guardados del administrador
+    const autocompletar = (valor) => (esAdmin ? 'off' : valor)
 
     // En editar se marca qué campos cambiaron respecto del usuario original
     const cambios = modo === 'editar' ? camposModificados(usuarioInicial, datos) : []
@@ -84,10 +100,12 @@ function FormularioUsuario({
         if (onCambio) onCambio(datos)
     }, [datos, onCambio])
 
-    // Actualiza un campo por su nombre y borra su error
+    // Actualiza un campo por su nombre y lo valida si ya fue tocado
     function cambiarValor(campo, valor) {
-        setDatos((actual) => ({ ...actual, [campo]: valor }))
-        setErrores((actual) => ({ ...actual, [campo]: '' }))
+        const nuevos = { ...datosActuales.current, [campo]: valor }
+        datosActuales.current = nuevos
+        setDatos(nuevos)
+        alCambiar(campo, nuevos)
         setGuardado(false)
         setErrorGeneral('')
     }
@@ -96,12 +114,19 @@ function FormularioUsuario({
         cambiarValor(evento.target.name, evento.target.value)
     }
 
+    // Al salir de un campo se valida
+    function salirDelCampo(campo) {
+        alSalir(campo, datosActuales.current)
+    }
+
+    function salirDelInput(evento) {
+        salirDelCampo(evento.target.name)
+    }
+
     async function enviarFormulario(evento) {
         evento.preventDefault()
-
-        const nuevosErrores = validarUsuario(datos, { modo, usuariosExistentes })
-        setErrores(nuevosErrores)
-        if (Object.keys(nuevosErrores).length > 0) return
+        if (enviando) return
+        if (!validarTodo(datos)) return
 
         // Se arma el usuario limpio que se entrega hacia arriba (sin la confirmación)
         const { confirmarContrasena: _confirmacion, ...resto } = datos
@@ -123,8 +148,10 @@ function FormularioUsuario({
             await onGuardar(usuario)
             setGuardado(true)
         } catch (error) {
-            setErrores(erroresDeCampos(error))
+            const erroresApi = erroresDeCampos(error)
+            setErrores(erroresApi)
             setErrorGeneral(mensajeDeError(error))
+            enfocarPrimerError(erroresApi)
         } finally {
             setEnviando(false)
         }
@@ -138,11 +165,16 @@ function FormularioUsuario({
             etiqueta="RUN"
             valor={datos.run}
             onChange={actualizarCampo}
+            onBlur={salirDelInput}
             error={errores.run}
             placeholder="Ej: 19011022K"
             maxLength={9}
+            autoComplete="off"
             disabled={modo === 'editar'}
-            ayuda={modo === 'editar' ? '🔒 El RUN identifica al usuario y no se puede modificar.' : ''}
+            requerido={modo !== 'editar'}
+            ayuda={modo === 'editar'
+                ? 'El RUN identifica al usuario y no se puede modificar.'
+                : 'Sin puntos ni guion, con dígito verificador (K o número).'}
         />
     )
 
@@ -152,10 +184,12 @@ function FormularioUsuario({
             etiqueta="Nombre"
             valor={datos.nombre}
             onChange={actualizarCampo}
+            onBlur={salirDelInput}
             error={errores.nombre}
             placeholder="Tu nombre"
-            autoComplete="given-name"
+            autoComplete={autocompletar('given-name')}
             maxLength={50}
+            requerido
             modificado={fueModificado('nombre')}
         />
     )
@@ -166,10 +200,12 @@ function FormularioUsuario({
             etiqueta="Apellidos"
             valor={datos.apellidos}
             onChange={actualizarCampo}
+            onBlur={salirDelInput}
             error={errores.apellidos}
             placeholder="Tus apellidos"
-            autoComplete="family-name"
+            autoComplete={autocompletar('family-name')}
             maxLength={100}
+            requerido
             modificado={fueModificado('apellidos')}
         />
     )
@@ -181,8 +217,10 @@ function FormularioUsuario({
             tipo="select"
             valor={datos.tipoUsuario}
             onChange={actualizarCampo}
+            onBlur={salirDelInput}
             error={errores.tipoUsuario}
             modificado={fueModificado('tipoUsuario')}
+            requerido
         >
             <option value="">Seleccione un rol</option>
             {TIPOS_USUARIO.map((tipo) => (
@@ -200,10 +238,14 @@ function FormularioUsuario({
             tipo="email"
             valor={datos.correo}
             onChange={actualizarCampo}
+            onBlur={salirDelInput}
             error={errores.correo}
             placeholder="tu@email.com"
-            autoComplete="email"
+            autoComplete={autocompletar('email')}
+            inputMode="email"
             maxLength={100}
+            requerido
+            ayuda={`Solo correos ${DOMINIOS_PERMITIDOS.join(', ')}.`}
             modificado={fueModificado('correo')}
         />
     )
@@ -215,7 +257,10 @@ function FormularioUsuario({
             tipo="date"
             valor={datos.fechaNacimiento}
             onChange={actualizarCampo}
+            onBlur={salirDelInput}
             error={errores.fechaNacimiento}
+            autoComplete={autocompletar('bday')}
+            ayuda="Opcional. No puede ser una fecha futura."
             modificado={fueModificado('fechaNacimiento')}
         />
     )
@@ -225,6 +270,8 @@ function FormularioUsuario({
             region={datos.region}
             comuna={datos.comuna}
             onCambiar={cambiarValor}
+            onSalir={salirDelCampo}
+            autocompletar={!esAdmin}
             errores={errores}
             modificados={{ region: fueModificado('region'), comuna: fueModificado('comuna') }}
         />
@@ -236,10 +283,13 @@ function FormularioUsuario({
             etiqueta="Dirección"
             valor={datos.direccion}
             onChange={actualizarCampo}
+            onBlur={salirDelInput}
             error={errores.direccion}
             placeholder="Ej: Av. Los Carrera 123"
-            autoComplete="street-address"
+            autoComplete={autocompletar('street-address')}
             maxLength={300}
+            requerido
+            ayuda="Calle, número y, si corresponde, departamento."
             modificado={fueModificado('direccion')}
         />
     )
@@ -252,9 +302,13 @@ function FormularioUsuario({
                 tipo="password"
                 valor={datos.contrasena}
                 onChange={actualizarCampo}
+                onBlur={salirDelInput}
                 error={errores.contrasena}
                 placeholder="Crea una contraseña"
                 autoComplete="new-password"
+                maxLength={10}
+                requerido
+                ayuda="Entre 4 y 10 caracteres."
             />
             <CampoFormulario
                 id="confirmarContrasena"
@@ -262,9 +316,12 @@ function FormularioUsuario({
                 tipo="password"
                 valor={datos.confirmarContrasena}
                 onChange={actualizarCampo}
+                onBlur={salirDelInput}
                 error={errores.confirmarContrasena}
                 placeholder="Repite tu contraseña"
                 autoComplete="new-password"
+                maxLength={10}
+                requerido
             />
         </section>
     )

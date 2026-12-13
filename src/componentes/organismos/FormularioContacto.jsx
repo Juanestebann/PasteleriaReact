@@ -1,55 +1,37 @@
+// Organismo: formulario de contacto.
+// S4-04: usa el mismo átomo CampoFormulario y las reglas de utils/validaciones.js
+// que el resto de los formularios (antes repetía su propia validación de correo).
+// Valida al salir de cada campo, muestra ayudas y un contador de caracteres del mensaje,
+// y si hay errores al enviar, lleva el foco al primero.
 import { useState } from 'react'
+import CampoFormulario from '../atomos/CampoFormulario'
+import { validarContacto, DOMINIOS_PERMITIDOS } from '../../utils/validaciones'
+import { useValidacionFormulario } from '../../utils/useValidacionFormulario'
 
 const valoresIniciales = { nombre: '', correo: '', asunto: '', mensaje: '' }
-
-function validarFormulario(datos) {
-    const errores = {}
-    const nombre = datos.nombre.trim()
-    const correo = datos.correo.trim().toLowerCase()
-    const asunto = datos.asunto.trim()
-    const mensaje = datos.mensaje.trim()
-
-    if (!nombre) errores.nombre = 'El nombre es obligatorio.'
-    else if (nombre.length < 3) errores.nombre = 'El nombre debe tener al menos 3 caracteres.'
-    else if (nombre.length > 100) errores.nombre = 'El nombre no puede superar los 100 caracteres.'
-
-    if (!correo) errores.correo = 'El correo es obligatorio.'
-    else if (correo.length > 100) errores.correo = 'El correo no puede superar los 100 caracteres.'
-    else if (!['@duoc.cl', '@profesor.duoc.cl', '@gmail.com'].some(dominio => correo.endsWith(dominio)) || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(correo)) {
-        errores.correo = 'Ingrese un correo @duoc.cl, @profesor.duoc.cl o @gmail.com.'
-    }
-
-    if (asunto.length > 100) errores.asunto = 'El asunto no puede superar los 100 caracteres.'
-
-    if (!mensaje) errores.mensaje = 'El mensaje es obligatorio.'
-    else if (mensaje.length < 10) errores.mensaje = 'El mensaje debe tener al menos 10 caracteres.'
-    else if (mensaje.length > 500) errores.mensaje = 'El mensaje no puede superar los 500 caracteres.'
-
-    return errores
-}
+const MAXIMO_MENSAJE = 500
 
 function FormularioContacto() {
     const [datos, setDatos] = useState(valoresIniciales)
-    const [errores, setErrores] = useState({})
     const [aviso, setAviso] = useState('')
+    const { errores, alCambiar, alSalir, validarTodo } = useValidacionFormulario(validarContacto)
 
     function actualizarCampo(evento) {
         const { name, value } = evento.target
-        setDatos(actual => ({ ...actual, [name]: value }))
-        setErrores(actual => ({ ...actual, [name]: '' }))
+        const nuevos = { ...datos, [name]: value }
+        setDatos(nuevos)
+        alCambiar(name, nuevos)
         setAviso('')
+    }
+
+    function salirDelCampo(evento) {
+        alSalir(evento.target.name, datos)
     }
 
     function enviarFormulario(evento) {
         evento.preventDefault()
-        const nuevosErrores = validarFormulario(datos)
-        setErrores(nuevosErrores)
         setAviso('')
-        if (Object.keys(nuevosErrores).length > 0) {
-            const primerCampo = Object.keys(nuevosErrores)[0]
-            document.getElementById(primerCampo)?.focus()
-            return
-        }
+        if (!validarTodo(datos)) return
         // No hay API de contacto: validar no significa que se haya enviado un mensaje.
         setAviso('Formulario validado correctamente. El envío de mensajes todavía no está disponible.')
     }
@@ -58,26 +40,59 @@ function FormularioContacto() {
         <article id="formulario-contacto">
             <h2>Envíanos un mensaje</h2>
             <form id="formulario" className="formulario-contacto" noValidate onSubmit={enviarFormulario}>
-                <section className="campo-formulario">
-                    <label htmlFor="nombre">Nombre completo</label>
-                    <input type="text" id="nombre" name="nombre" maxLength={100} placeholder="Ingrese su nombre" autoComplete="name" value={datos.nombre} onChange={actualizarCampo} aria-invalid={Boolean(errores.nombre)} aria-describedby={errores.nombre ? 'error-nombre' : undefined} />
-                    <p className="mensaje-error" id="error-nombre" role={errores.nombre ? 'alert' : undefined}>{errores.nombre || ''}</p>
-                </section>
-                <section className="campo-formulario">
-                    <label htmlFor="correo">Correo electrónico</label>
-                    <input type="email" id="correo" name="correo" maxLength={100} placeholder="ejemplo@gmail.com" autoComplete="email" value={datos.correo} onChange={actualizarCampo} aria-invalid={Boolean(errores.correo)} aria-describedby={errores.correo ? 'error-correo' : undefined} />
-                    <p className="mensaje-error" id="error-correo" role={errores.correo ? 'alert' : undefined}>{errores.correo || ''}</p>
-                </section>
-                <section className="campo-formulario">
-                    <label htmlFor="asunto">Asunto</label>
-                    <input type="text" id="asunto" name="asunto" maxLength={100} placeholder="Ingrese el asunto" value={datos.asunto} onChange={actualizarCampo} aria-invalid={Boolean(errores.asunto)} aria-describedby={errores.asunto ? 'error-asunto' : undefined} />
-                    <p className="mensaje-error" id="error-asunto" role={errores.asunto ? 'alert' : undefined}>{errores.asunto || ''}</p>
-                </section>
-                <section className="campo-formulario">
-                    <label htmlFor="mensaje">Mensaje</label>
-                    <textarea id="mensaje" name="mensaje" maxLength={500} placeholder="Escriba su mensaje" value={datos.mensaje} onChange={actualizarCampo} aria-invalid={Boolean(errores.mensaje)} aria-describedby={errores.mensaje ? 'error-mensaje' : undefined} />
-                    <p className="mensaje-error" id="error-mensaje" role={errores.mensaje ? 'alert' : undefined}>{errores.mensaje || ''}</p>
-                </section>
+                <CampoFormulario
+                    id="nombre"
+                    etiqueta="Nombre completo"
+                    valor={datos.nombre}
+                    onChange={actualizarCampo}
+                    onBlur={salirDelCampo}
+                    error={errores.nombre}
+                    placeholder="Ingrese su nombre"
+                    autoComplete="name"
+                    maxLength={100}
+                    requerido
+                />
+                <CampoFormulario
+                    id="correo"
+                    etiqueta="Correo electrónico"
+                    tipo="email"
+                    valor={datos.correo}
+                    onChange={actualizarCampo}
+                    onBlur={salirDelCampo}
+                    error={errores.correo}
+                    placeholder="ejemplo@gmail.com"
+                    autoComplete="email"
+                    inputMode="email"
+                    maxLength={100}
+                    requerido
+                    ayuda={`Solo correos ${DOMINIOS_PERMITIDOS.join(', ')}.`}
+                />
+                <CampoFormulario
+                    id="asunto"
+                    etiqueta="Asunto"
+                    valor={datos.asunto}
+                    onChange={actualizarCampo}
+                    onBlur={salirDelCampo}
+                    error={errores.asunto}
+                    placeholder="Ingrese el asunto"
+                    autoComplete="off"
+                    maxLength={100}
+                    ayuda="Opcional."
+                />
+                <CampoFormulario
+                    id="mensaje"
+                    etiqueta="Mensaje"
+                    tipo="textarea"
+                    valor={datos.mensaje}
+                    onChange={actualizarCampo}
+                    onBlur={salirDelCampo}
+                    error={errores.mensaje}
+                    placeholder="Escriba su mensaje"
+                    maxLength={MAXIMO_MENSAJE}
+                    filas={5}
+                    requerido
+                    ayuda={`Entre 10 y ${MAXIMO_MENSAJE} caracteres (${datos.mensaje.length}/${MAXIMO_MENSAJE}).`}
+                />
                 <button type="submit" className="btn btn-oscuro">Enviar mensaje</button>
                 <p id="mensaje-exito" role="status" aria-live="polite">{aviso}</p>
             </form>
