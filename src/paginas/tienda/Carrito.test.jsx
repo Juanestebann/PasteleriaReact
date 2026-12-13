@@ -27,10 +27,10 @@ const productoPrueba = {
     cantidad: 2
 }
 
-function renderizarCarrito(productos, sesion = sesionCliente) {
+function renderizarCarrito(productos, sesion = sesionCliente, checkout = true) {
     return render(
         <MemoryRouter>
-            <Carrito productos={productos} sesion={sesion} />
+            <Carrito productos={productos} sesion={sesion} checkout={checkout} />
         </MemoryRouter>
     )
 }
@@ -331,8 +331,36 @@ describe('C07 - Página del carrito', () => {
         prepararSesion()
         renderizarCarrito()
         fireEvent.click(screen.getByRole('button', { name: 'PAGAR' }))
-        expect(screen.getByRole('alert')).toHaveTextContent('Completa todos los datos de entrega.')
+        expect(screen.getByRole('alert')).toHaveTextContent('Completa todos los datos de entrega correctamente.')
         expect(crearBoleta).not.toHaveBeenCalled()
+    })
+
+    it('el carrito público no muestra el formulario de pago', () => {
+        prepararCarrito()
+        renderizarCarrito(undefined, sesionCliente, false)
+        expect(screen.getByRole('button', { name: 'Continuar al pago' })).toBeInTheDocument()
+        expect(screen.queryByLabelText('Destinatario')).not.toBeInTheDocument()
+    })
+
+    it('asocia los errores de entrega con sus campos', () => {
+        prepararCarrito()
+        prepararSesion()
+        renderizarCarrito()
+        fireEvent.click(screen.getByRole('button', { name: 'PAGAR' }))
+        expect(screen.getByLabelText('Destinatario')).toHaveAttribute('aria-invalid', 'true')
+        expect(screen.getByLabelText('Destinatario')).toHaveAttribute('aria-describedby', 'ayuda-destinatario error-destinatario')
+        expect(crearBoleta).not.toHaveBeenCalled()
+    })
+
+    it('diferencia un fallo de red de un rechazo de pago', async () => {
+        prepararCarrito()
+        prepararSesion()
+        crearBoleta.mockRejectedValueOnce({ request: {} })
+        renderizarCarrito()
+        completarEntrega()
+        fireEvent.click(screen.getByRole('button', { name: 'PAGAR' }))
+        expect(await screen.findByRole('alert')).toHaveTextContent('Problema de conexión')
+        expect(JSON.parse(localStorage.getItem('carrito'))).toEqual([productoPrueba])
     })
 
 })

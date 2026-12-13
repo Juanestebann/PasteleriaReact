@@ -58,24 +58,24 @@ function App() {
 
   // J04: contador compartido con el carrito real (incluye las cantidades).
   const [cantidadCarrito, setCantidadCarrito] = useState(
-      () => contarProductos(leerCarrito())
+    () => contarProductos(leerCarrito())
   )
 
   useEffect(() => {
     const actualizarContador = () =>
-        setCantidadCarrito(contarProductos(leerCarrito()))
+      setCantidadCarrito(contarProductos(leerCarrito()))
 
     // Evento propio: cambios en la misma pestaña; storage: otras pestañas.
     window.addEventListener(
-        EVENTO_CARRITO_ACTUALIZADO,
-        actualizarContador
+      EVENTO_CARRITO_ACTUALIZADO,
+      actualizarContador
     )
     window.addEventListener('storage', actualizarContador)
 
     return () => {
       window.removeEventListener(
-          EVENTO_CARRITO_ACTUALIZADO,
-          actualizarContador
+        EVENTO_CARRITO_ACTUALIZADO,
+        actualizarContador
       )
       window.removeEventListener('storage', actualizarContador)
     }
@@ -94,16 +94,16 @@ function App() {
         const productosApi = await obtenerProductos()
 
         if (
-            activo &&
-            versionActual === versionInventario &&
-            Array.isArray(productosApi)
+          activo &&
+          versionActual === versionInventario &&
+          Array.isArray(productosApi)
         ) {
           setProductos(productosApi)
         }
       } catch (error) {
         console.error(
-            'No se pudieron cargar los productos:',
-            error
+          'No se pudieron cargar los productos:',
+          error
         )
       }
     }
@@ -111,8 +111,8 @@ function App() {
     cargarProductos()
 
     window.addEventListener(
-        EVENTO_INVENTARIO_ACTUALIZADO,
-        cargarProductos
+      EVENTO_INVENTARIO_ACTUALIZADO,
+      cargarProductos
     )
 
     return () => {
@@ -120,8 +120,8 @@ function App() {
       ++versionInventario
 
       window.removeEventListener(
-          EVENTO_INVENTARIO_ACTUALIZADO,
-          cargarProductos
+        EVENTO_INVENTARIO_ACTUALIZADO,
+        cargarProductos
       )
     }
   }, [])
@@ -167,7 +167,7 @@ function App() {
           tokens = {
             accessToken: respuesta.accessToken,
             refreshToken:
-                respuesta.refreshToken || tokens.refreshToken,
+              respuesta.refreshToken || tokens.refreshToken,
             usuario: respuesta.usuario || tokens.usuario,
           }
         }
@@ -183,9 +183,9 @@ function App() {
         // No revivir una sesión cerrada mientras
         // se estaba consultando la API.
         if (
-            actual &&
-            actual.refreshToken !== guardada.refreshToken &&
-            actual.refreshToken !== tokens.refreshToken
+          actual &&
+          actual.refreshToken !== guardada.refreshToken &&
+          actual.refreshToken !== tokens.refreshToken
         ) {
           return
         }
@@ -195,10 +195,10 @@ function App() {
         const confirmada = leerSesion()
 
         const definitiva =
-            confirmada?.accessToken &&
+          confirmada?.accessToken &&
             confirmada.refreshToken === tokens.refreshToken
-                ? confirmada
-                : tokens
+            ? confirmada
+            : tokens
 
         guardarSesion({ ...definitiva, usuario })
         setSesion(usuarioVisible(usuario, definitiva))
@@ -227,8 +227,8 @@ function App() {
   useEffect(() => {
     function sincronizarSesion(evento) {
       if (
-          evento.key !== CLAVE_SESION_JWT &&
-          evento.key !== null
+        evento.key !== CLAVE_SESION_JWT &&
+        evento.key !== null
       ) {
         return
       }
@@ -264,8 +264,8 @@ function App() {
     return () => {
       window.removeEventListener('storage', sincronizarSesion)
       window.removeEventListener(
-          'sesion-expirada',
-          sesionExpirada
+        'sesion-expirada',
+        sesionExpirada
       )
     }
   }, [navegar])
@@ -274,12 +274,12 @@ function App() {
   // que utilizan los interceptores.
   function iniciarSesion(respuestaAuth) {
     if (
-        !respuestaAuth?.accessToken ||
-        !respuestaAuth?.refreshToken ||
-        !respuestaAuth?.usuario
+      !respuestaAuth?.accessToken ||
+      !respuestaAuth?.refreshToken ||
+      !respuestaAuth?.usuario
     ) {
       throw new Error(
-          'La respuesta de autenticación está incompleta'
+        'La respuesta de autenticación está incompleta'
       )
     }
 
@@ -287,8 +287,8 @@ function App() {
     guardarSesion(respuestaAuth)
 
     const nuevaSesion = usuarioVisible(
-        respuestaAuth.usuario,
-        respuestaAuth
+      respuestaAuth.usuario,
+      respuestaAuth
     )
 
     setSesion(nuevaSesion)
@@ -312,216 +312,220 @@ function App() {
   }
 
   return (
-      <>
-        {avisoSesion && <p role="alert">{avisoSesion}</p>}
+    <>
+      {avisoSesion && <p role="alert">{avisoSesion}</p>}
 
-        {/* Al navegar, la nueva página parte desde arriba (como en la Ev1) */}
-        <SubirAlInicio />
+      {/* Al navegar, la nueva página parte desde arriba (como en la Ev1) */}
+      <SubirAlInicio />
 
-        <Routes>
-          {/* RUTAS PÚBLICAS */}
+      <Routes>
+        {/* RUTAS PÚBLICAS */}
+        <Route
+          path="/"
+          element={
+            <LayoutTienda
+              usuario={sesion}
+              cantidadCarrito={cantidadCarrito}
+              onCerrarSesion={cerrarSesion}
+            />
+          }
+        >
           <Route
-              path="/"
+            index
+            element={<Inicio productos={productos} />}
+          />
+
+          <Route
+            path="productos"
+            element={<Catalogo productos={productos} />}
+          />
+
+          <Route
+            path="producto/:codigo"
+            element={<DetalleProducto productos={productos} />}
+          />
+
+          <Route path="carrito" element={<Carrito key="carrito" productos={productos} sesion={sesion} />} />
+          <Route element={<RutaProtegida sesion={sesion} perfilesPermitidos={['Cliente']} />}>
+            <Route
+              path="checkout"
               element={
-                <LayoutTienda
-                    usuario={sesion}
-                    cantidadCarrito={cantidadCarrito}
-                    onCerrarSesion={cerrarSesion}
+                <Carrito key="checkout" checkout
+                  productos={productos}
+                  sesion={sesion}
+                  onCompraRealizada={async () => {
+                    const actualizados = await obtenerProductos()
+
+                    if (Array.isArray(actualizados)) {
+                      setProductos(actualizados)
+                    }
+                  }}
                 />
               }
-          >
-            <Route
-                index
-                element={<Inicio productos={productos} />}
             />
 
-            <Route
-                path="productos"
-                element={<Catalogo productos={productos} />}
-            />
+          </Route>
 
-            <Route
-                path="producto/:codigo"
-                element={<DetalleProducto productos={productos} />}
-            />
+          <Route
+            path="login"
+            element={<Login onIniciarSesion={iniciarSesion} />}
+          />
 
-            <Route
-                path="carrito"
-                element={
-                  <Carrito
-                      productos={productos}
-                      sesion={sesion}
-                      onCompraRealizada={async () => {
-                        const actualizados = await obtenerProductos()
-
-                        if (Array.isArray(actualizados)) {
-                          setProductos(actualizados)
-                        }
-                      }}
-                  />
-                }
-            />
-
-            <Route
-                path="login"
-                element={<Login onIniciarSesion={iniciarSesion} />}
-            />
-
-            {/* S08 / S3-09: el registro crea el usuario
+          {/* S08 / S3-09: el registro crea el usuario
               en la API y deja la sesión iniciada */}
-            <Route
-                path="registro"
-                element={<Registro onRegistrar={iniciarSesion} />}
-            />
+          <Route
+            path="registro"
+            element={<Registro onRegistrar={iniciarSesion} />}
+          />
 
-            <Route path="nosotros" element={<Nosotros />} />
-            <Route path="blogs" element={<Blogs />} />
-            <Route path="blogs/:id" element={<DetalleBlog />} />
-            <Route path="contacto" element={<Contacto />} />
+          <Route path="nosotros" element={<Nosotros />} />
+          <Route path="blogs" element={<Blogs />} />
+          <Route path="blogs/:id" element={<DetalleBlog />} />
+          <Route path="contacto" element={<Contacto />} />
 
-            {/* J3-10: solo clientes autenticados
+          {/* J3-10: solo clientes autenticados
               pueden consultar sus compras. */}
-            <Route
-                element={
-                  <RutaProtegida
-                      sesion={sesion}
-                      perfilesPermitidos={['Cliente']}
-                  />
-                }
-            >
-              <Route
-                  path="mis-compras"
-                  element={<MisCompras />}
+          <Route
+            element={
+              <RutaProtegida
+                sesion={sesion}
+                perfilesPermitidos={['Cliente']}
               />
-
-              <Route
-                  path="mis-compras/:id"
-                  element={<DetalleCompra />}
-              />
-            </Route>
-
-            {/* J3-06: página visible cuando un usuario
-              autenticado no tiene permisos. */}
+            }
+          >
             <Route
-                path="403"
-                element={<AccesoDenegado sesion={sesion} />}
+              path="mis-compras"
+              element={<MisCompras />}
             />
 
-            <Route path="*" element={<NoEncontrada />} />
+            <Route
+              path="mis-compras/:id"
+              element={<DetalleCompra />}
+            />
           </Route>
 
-          {/* RUTAS: ADMINISTRADOR Y VENDEDOR */}
+          {/* J3-06: página visible cuando un usuario
+              autenticado no tiene permisos. */}
           <Route
-              element={
-                <RutaProtegida
-                    sesion={sesion}
-                    perfilesPermitidos={['Administrador', 'Vendedor']}
-                />
-              }
+            path="403"
+            element={<AccesoDenegado sesion={sesion} />}
+          />
+
+          <Route path="*" element={<NoEncontrada />} />
+        </Route>
+
+        {/* RUTAS: ADMINISTRADOR Y VENDEDOR */}
+        <Route
+          element={
+            <RutaProtegida
+              sesion={sesion}
+              perfilesPermitidos={['Administrador', 'Vendedor']}
+            />
+          }
+        >
+          <Route
+            path="/admin"
+            element={
+              <LayoutAdmin
+                sesion={sesion}
+                onCerrarSesion={cerrarSesion}
+              />
+            }
           >
             <Route
-                path="/admin"
-                element={
-                  <LayoutAdmin
-                      sesion={sesion}
-                      onCerrarSesion={cerrarSesion}
-                  />
-                }
-            >
-              <Route
-                  index
-                  element={
-                    <InicioAdmin
-                        sesion={sesion}
-                        productos={productos}
-                    />
+              index
+              element={
+                <InicioAdmin
+                  sesion={sesion}
+                  productos={productos}
+                />
+              }
+            />
+
+            <Route
+              path="ordenes"
+              element={<OrdenesAdmin />}
+            />
+
+            <Route
+              path="ordenes/:id"
+              element={<DetalleOrden />}
+            />
+
+            {/* C3-07: productos conectados a Spring Boot */}
+            <Route
+              path="productos"
+              element={
+                <ProductosAdmin
+                  puedeGestionar={
+                    sesion?.tipoUsuario === 'Administrador'
                   }
-              />
-
-              <Route
-                  path="ordenes"
-                  element={<OrdenesAdmin />}
-              />
-
-              <Route
-                  path="ordenes/:id"
-                  element={<DetalleOrden />}
-              />
-
-              {/* C3-07: productos conectados a Spring Boot */}
-              <Route
-                  path="productos"
-                  element={
-                    <ProductosAdmin
-                        puedeGestionar={
-                            sesion?.tipoUsuario === 'Administrador'
-                        }
-                    />
-                  }
-              />
-            </Route>
+                />
+              }
+            />
           </Route>
+        </Route>
 
-          {/* RUTAS: SOLO ADMINISTRADOR */}
+        {/* RUTAS: SOLO ADMINISTRADOR */}
+        <Route
+          element={
+            <RutaProtegida
+              sesion={sesion}
+              perfilesPermitidos={['Administrador']}
+            />
+          }
+        >
           <Route
-              element={
-                <RutaProtegida
-                    sesion={sesion}
-                    perfilesPermitidos={['Administrador']}
-                />
-              }
+            path="/admin"
+            element={
+              <LayoutAdmin
+                sesion={sesion}
+                onCerrarSesion={cerrarSesion}
+              />
+            }
           >
+            {/* C3-07: creación y edición de productos */}
             <Route
-                path="/admin"
-                element={
-                  <LayoutAdmin
-                      sesion={sesion}
-                      onCerrarSesion={cerrarSesion}
-                  />
-                }
-            >
-              {/* C3-07: creación y edición de productos */}
-              <Route
-                  path="productos/nuevo"
-                  element={<EditorProducto />}
-              />
+              path="productos/nuevo"
+              element={<EditorProducto />}
+            />
 
-              <Route
-                  path="productos/:codigo/editar"
-                  element={<EditorProducto />}
-              />
+            <Route
+              path="productos/:codigo/editar"
+              element={<EditorProducto />}
+            />
 
-              {/* C3-09: administración de categorías.
+            {/* C3-09: administración de categorías.
                 Solo puede ingresar el Administrador. */}
-              <Route
-                  path="categorias"
-                  element={<CategoriasAdmin />}
-              />
+            <Route
+              path="categorias"
+              element={<CategoriasAdmin />}
+            />
 
-              {/* S3-10: las páginas de usuarios consultan la API */}
-              <Route
-                  path="usuarios"
-                  element={<UsuariosAdmin sesion={sesion} />}
-              />
+            {/* S3-10: las páginas de usuarios consultan la API */}
+            <Route
+              path="usuarios"
+              element={<UsuariosAdmin sesion={sesion} />}
+            />
 
-              <Route
-                  path="usuarios/nuevo"
-                  element={<EditorUsuario />}
-              />
+            <Route
+              path="usuarios/nuevo"
+              element={<EditorUsuario />}
+            />
 
-              <Route
-                  path="usuarios/:run"
-                  element={<VerUsuario />}
-              />
+            <Route
+              path="usuarios/:run"
+              element={<VerUsuario />}
+            />
 
-              <Route
-                  path="usuarios/:run/editar"
-                  element={<EditorUsuario />}
-              />
-            </Route>
+            <Route
+              path="usuarios/:run/editar"
+              element={<EditorUsuario />}
+            />
           </Route>
-        </Routes>
-      </>
+        </Route>
+      </Routes>
+    </>
   )
 }
 

@@ -1,6 +1,6 @@
 
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import { Link, useLocation, useNavigate } from 'react-router'
 import ItemCarrito from '../../componentes/moleculas/ItemCarrito'
 import { productosIniciales } from '../../datos/productos'
 import { crearBoleta } from '../../servicios/boletas'
@@ -25,14 +25,17 @@ import {
 const formatearPrecio = valor =>
     '$' + valor.toLocaleString('es-CL')
 
-function Carrito({ productos = productosIniciales, sesion, onCompraRealizada }) {
+function Carrito({ productos = productosIniciales, sesion, onCompraRealizada, checkout = false }) {
     const navegar = useNavigate()
+    const ubicacion = useLocation()
     const pagandoRef = useRef(false)
     const [carrito, setCarrito] = useState(leerCarrito)
-    const [codigoCupon, setCodigoCupon] = useState('')
-    const [cuponAplicado, setCuponAplicado] = useState('')
+    const [codigoCupon, setCodigoCupon] = useState(() => validarCupon(ubicacion.state?.cupon || '') ? ubicacion.state.cupon : '')
+    const [cuponAplicado, setCuponAplicado] = useState(() => validarCupon(ubicacion.state?.cupon || '') ? ubicacion.state.cupon : '')
     const [boletaConfirmada, setBoletaConfirmada] = useState(null)
     const [errorCompra, setErrorCompra] = useState('')
+    const [tipoError, setTipoError] = useState('')
+    const [erroresEntrega, setErroresEntrega] = useState({})
     const [pagando, setPagando] = useState(false)
     const [entrega, setEntrega] = useState({ destinatario: '', direccion: '', region: '', comuna: '', telefono: '' })
     const [resultadoPago, setResultadoPago] = useState('APROBADO')
@@ -89,12 +92,22 @@ function Carrito({ productos = productosIniciales, sesion, onCompraRealizada }) 
         setCodigoCupon('')
     }
 
-    async function manejarPagar() {
+    function continuarCompra() {
+        navegar('/checkout', { state: { cupon: cuponAplicado } })
+    }
+
+    function cambiarEntrega(campo, valor) {
+        setEntrega(actual => ({ ...actual, [campo]: valor }))
+        setErroresEntrega(actual => ({ ...actual, [campo]: undefined }))
+    }
+
+    async function manejarPagar(evento) {
+        evento.preventDefault()
         if (pagandoRef.current || carrito.length === 0) return
 
         // El JWT viaja mediante el interceptor de src/servicios/api.js.
         if (!leerSesion()?.accessToken || !sesion) {
-            navegar('/login', { state: { from: { pathname: '/carrito' } } })
+            navegar('/login', { state: { from: { pathname: '/checkout', state: { cupon: cuponAplicado } } } })
             return
         }
 
@@ -104,18 +117,27 @@ function Carrito({ productos = productosIniciales, sesion, onCompraRealizada }) 
         }
 
         const datosEntrega = Object.fromEntries(Object.entries(entrega).map(([campo, valor]) => [campo, valor.trim()]))
-        if (Object.values(datosEntrega).some(valor => !valor)) {
-            setErrorCompra('Completa todos los datos de entrega.')
-            return
+        const errores = {}
+        const limites = { destinatario: 150, direccion: 300, region: 100, comuna: 100, telefono: 12 }
+        for (const [campo, valor] of Object.entries(datosEntrega)) {
+            if (!valor) errores[campo] = 'Este campo es obligatorio.'
+            else if (valor.length > limites[campo]) errores[campo] = `Máximo ${limites[campo]} caracteres.`
         }
-        if (!/^(?:\+56)?[2-9][0-9]{8}$/.test(datosEntrega.telefono)) {
-            setErrorCompra('Ingrese un teléfono chileno válido, sin espacios.')
+        if (datosEntrega.telefono && !/^(?:\+56)?[2-9][0-9]{8}$/.test(datosEntrega.telefono)) {
+            errores.telefono = 'Ingrese un teléfono chileno válido, sin espacios.'
+        }
+        setErroresEntrega(errores)
+        if (Object.keys(errores).length) {
+            setTipoError('validacion')
+            setErrorCompra('Completa todos los datos de entrega correctamente.')
+            document.getElementById(`entrega-${Object.keys(errores)[0]}`)?.focus()
             return
         }
 
         pagandoRef.current = true
         setPagando(true)
         setErrorCompra('')
+        setTipoError('')
         setBoletaConfirmada(null)
 
         try {
@@ -140,6 +162,8 @@ function Carrito({ productos = productosIniciales, sesion, onCompraRealizada }) 
                 // El inventario volverá a solicitarse al recargar la tienda.
             }
         } catch (error) {
+            const estado = error?.response?.status
+            setTipoError(estado === 422 && error.response.data?.codigo === 'PAGO_RECHAZADO' ? 'rechazo' : estado === 409 ? 'stock' : !error?.response && error?.request ? 'red' : 'general')
             setErrorCompra(mensajeDeError(error))
         } finally {
             pagandoRef.current = false
@@ -159,17 +183,37 @@ function Carrito({ productos = productosIniciales, sesion, onCompraRealizada }) 
 
     return (
         <main className="container py-5">
-            <h1>Carrito de compras</h1>
+            <h1>{checkout ? 'Finalizar compra' : 'Carrito de compras'}</h1>
+            {checkout && !boletaConfirmada && <Link to="/carrito" state={{ cupon: cuponAplicado }}>Volver al carrito</Link>}
 
             {boletaConfirmada && (
-                <p className="alert alert-success mt-3" role="status">
-                    ¡Compra realizada correctamente! Boleta N.º {boletaConfirmada.id}.
-                    {' '}Total confirmado: {formatearPrecio(boletaConfirmada.total)}.
-                </p>
+                <section className="card p-4 mt-3" aria-labelledby="titulo-compra-exitosa">
+                    <h2 id="titulo-compra-exitosa" className="h4">Compra exitosa</h2>
+                    <p className="alert alert-success" role="status">
+                        ¡Compra realizada correctamente! Boleta N.º {boletaConfirmada.id}.
+                        {' '}Total confirmado: {formatearPrecio(boletaConfirmada.total)}.
+                    </p>
+                    {Array.isArray(boletaConfirmada.detalle) && (
+                        <div className="table-responsive">
+                            <table className="table">
+                                <caption>Productos de la boleta confirmada</caption>
+                                <thead><tr><th scope="col">Producto</th><th scope="col">Cantidad</th><th scope="col">Subtotal</th></tr></thead>
+                                <tbody>{boletaConfirmada.detalle.map(linea => <tr key={linea.codigo}><td>{linea.nombre}</td><td>{linea.cantidad}</td><td>{formatearPrecio(linea.subtotal)}</td></tr>)}</tbody>
+                            </table>
+                        </div>
+                    )}
+                    <Link className="btn btn-primary" to={`/mis-compras/${boletaConfirmada.id}`}>Ver boleta completa</Link>
+                    <Link className="btn btn-outline-secondary mt-2" to="/productos">Seguir comprando</Link>
+                </section>
             )}
 
             {errorCompra && (
-                <p className="alert alert-danger mt-3" role="alert">{errorCompra}</p>
+                <section className="alert alert-danger mt-3" role="alert">
+                    <h2 className="h5">{{ rechazo: 'Pago rechazado', stock: 'Stock insuficiente', red: 'Problema de conexión', validacion: 'Revisa los datos de entrega', general: 'No se pudo confirmar la compra' }[tipoError] || 'No se pudo realizar la compra'}</h2>
+                    <p className="mb-0">{errorCompra}</p>
+                    {tipoError === 'rechazo' && <p className="mb-0">Tu carrito y datos de entrega se conservan. Puedes cambiar el resultado simulado y volver a pagar.</p>}
+                    {tipoError === 'red' && <p className="mb-0">Antes de reintentar, revisa Mis compras para evitar una compra duplicada.</p>}
+                </section>
             )}
 
             {productosCarrito.length === 0 ? (
@@ -272,45 +316,47 @@ function Carrito({ productos = productosIniciales, sesion, onCompraRealizada }) 
                                 </strong>
                             </div>
 
-                            <fieldset className="mt-3" disabled={pagando}>
-                                <legend className="h5">Datos de entrega</legend>
-                                <label htmlFor="entrega-destinatario" className="form-label mt-2">Destinatario</label>
-                                <input id="entrega-destinatario" className="form-control" type="text"
-                                    maxLength={150} required value={entrega.destinatario}
-                                    onChange={evento => setEntrega(actual => ({ ...actual, destinatario: evento.target.value }))} />
-                                <label htmlFor="entrega-direccion" className="form-label mt-2">Dirección</label>
-                                <input id="entrega-direccion" className="form-control" type="text"
-                                    maxLength={300} required value={entrega.direccion}
-                                    onChange={evento => setEntrega(actual => ({ ...actual, direccion: evento.target.value }))} />
-                                <label htmlFor="entrega-region" className="form-label mt-2">Región</label>
-                                <input id="entrega-region" className="form-control" type="text"
-                                    maxLength={100} required value={entrega.region}
-                                    onChange={evento => setEntrega(actual => ({ ...actual, region: evento.target.value }))} />
-                                <label htmlFor="entrega-comuna" className="form-label mt-2">Comuna</label>
-                                <input id="entrega-comuna" className="form-control" type="text"
-                                    maxLength={100} required value={entrega.comuna}
-                                    onChange={evento => setEntrega(actual => ({ ...actual, comuna: evento.target.value }))} />
-                                <label htmlFor="entrega-telefono" className="form-label mt-2">Teléfono</label>
-                                <input id="entrega-telefono" className="form-control" type="tel"
-                                    maxLength={12} required value={entrega.telefono}
-                                    onChange={evento => setEntrega(actual => ({ ...actual, telefono: evento.target.value }))} />
-                                <label htmlFor="resultado-pago" className="form-label mt-3">Resultado del pago simulado</label>
-                                <select id="resultado-pago" className="form-select" value={resultadoPago}
-                                    onChange={evento => setResultadoPago(evento.target.value)}>
-                                    <option value="APROBADO">Aprobado</option>
-                                    <option value="RECHAZADO">Rechazado</option>
-                                </select>
-                                <p className="form-text">Simulación: no se realiza ningún cobro real.</p>
-                            </fieldset>
-
-                            <button
-                                type="button"
-                                className="btn btn-primary w-100 mt-3"
-                                onClick={manejarPagar}
-                                disabled={pagando}
-                            >
-                                {pagando ? 'Procesando compra...' : 'PAGAR'}
-                            </button>
+                            {checkout ? (
+                                <form onSubmit={manejarPagar} noValidate>
+                                    <fieldset className="mt-3" disabled={pagando}>
+                                        <legend className="h5">Datos de entrega</legend>
+                                        {[
+                                            ['destinatario', 'Destinatario', 'name', 150, 'Nombre de quien recibe el pedido.'],
+                                            ['direccion', 'Dirección', 'street-address', 300, 'Calle, número y departamento si corresponde.'],
+                                            ['region', 'Región', 'address-level1', 100, 'Región de entrega.'],
+                                            ['comuna', 'Comuna', 'address-level2', 100, 'Comuna de entrega.'],
+                                            ['telefono', 'Teléfono', 'tel', 12, 'Ejemplo: +56912345678, sin espacios.']
+                                        ].map(([campo, etiqueta, autocomplete, maximo, ayuda]) => (
+                                            <div className="mt-2" key={campo}>
+                                                <label htmlFor={`entrega-${campo}`} className="form-label">{etiqueta}</label>
+                                                <input id={`entrega-${campo}`} name={campo}
+                                                    className={`form-control${erroresEntrega[campo] ? ' is-invalid' : ''}`}
+                                                    type={campo === 'telefono' ? 'tel' : 'text'} autoComplete={autocomplete}
+                                                    maxLength={maximo} required value={entrega[campo]}
+                                                    aria-invalid={Boolean(erroresEntrega[campo])}
+                                                    aria-describedby={`ayuda-${campo}${erroresEntrega[campo] ? ` error-${campo}` : ''}`}
+                                                    onChange={evento => cambiarEntrega(campo, evento.target.value)} />
+                                                <div id={`ayuda-${campo}`} className="form-text">{ayuda}</div>
+                                                {erroresEntrega[campo] && <div id={`error-${campo}`} className="invalid-feedback d-block">{erroresEntrega[campo]}</div>}
+                                            </div>
+                                        ))}
+                                        <label htmlFor="resultado-pago" className="form-label mt-3">Resultado del pago simulado</label>
+                                        <select id="resultado-pago" className="form-select" value={resultadoPago}
+                                            onChange={evento => setResultadoPago(evento.target.value)}>
+                                            <option value="APROBADO">Aprobado</option>
+                                            <option value="RECHAZADO">Rechazado</option>
+                                        </select>
+                                        <p className="form-text">Simulación: no se realiza ningún cobro real.</p>
+                                    </fieldset>
+                                    <button type="submit" className="btn btn-primary w-100 mt-3" disabled={pagando}>
+                                        {pagando ? 'Procesando compra...' : 'PAGAR'}
+                                    </button>
+                                </form>
+                            ) : (
+                                <button type="button" className="btn btn-primary w-100 mt-3" onClick={continuarCompra}>
+                                    Continuar al pago
+                                </button>
+                            )}
                         </section>
                     </aside>
                 </div>

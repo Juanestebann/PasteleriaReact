@@ -26,7 +26,7 @@ function Login({ onIniciarSesion }) {
 
             // Si RutaProtegida nos mandó aquí, volvemos a la página que se intentaba abrir
             const paginaAnterior = ubicacion.state?.from?.pathname
-            navegar(paginaAnterior ?? DESTINO_POR_ROL[respuesta.usuario.rol] ?? '/', { replace: true })
+            navegar(paginaAnterior ?? DESTINO_POR_ROL[respuesta.usuario.rol] ?? '/', { replace: true, ...(paginaAnterior === '/checkout' ? { state: ubicacion.state?.from?.state } : {}) })
             return ''
         } catch (error) {
             // 401: la API dice que el correo o la contraseña no calzan
