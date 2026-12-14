@@ -32,3 +32,18 @@ describe('J3-10 - Mis compras', () => {
         expect(listarMisCompras).toHaveBeenCalledTimes(2)
     })
 })
+
+describe('J4-05 - historial del cliente', () => {
+    it('solicita únicamente mis compras, sin consultar el listado global', async () => {
+        listarMisCompras.mockResolvedValue([
+            { id: 8, fecha: '2026-12-14T09:00:00', total: 45000, entrega: { comuna: 'Melipilla' }, detalle: [{ cantidad: 1 }] },
+            { id: 7, fecha: '2026-12-13T09:00:00', total: 12000, detalle: [{ cantidad: 2 }] }
+        ])
+        renderizar()
+        expect(await screen.findByText('Boleta #8')).toBeInTheDocument()
+        expect(screen.getByText('Boleta #7')).toBeInTheDocument()
+        expect(listarMisCompras).toHaveBeenCalledTimes(1)
+        expect(screen.getAllByRole('link', { name: 'Ver detalle' }).map(enlace => enlace.getAttribute('href')))
+            .toEqual(['/mis-compras/8', '/mis-compras/7'])
+    })
+})

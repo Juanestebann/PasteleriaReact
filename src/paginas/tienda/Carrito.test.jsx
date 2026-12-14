@@ -364,3 +364,29 @@ describe('C07 - Página del carrito', () => {
     })
 
 })
+
+describe('J4-05 - regresión del checkout', () => {
+    beforeEach(() => { localStorage.clear(); vi.clearAllMocks() })
+
+    it('rechazo 422 conserva carrito y entrega, sin mostrar confirmación', async () => {
+        prepararCarrito(); prepararSesion()
+        crearBoleta.mockRejectedValue({ response: { status: 422, data: { codigo: 'PAGO_RECHAZADO', mensaje: 'El pago simulado fue rechazado.' } } })
+        renderizarCarrito(); completarEntrega()
+        fireEvent.change(screen.getByLabelText('Resultado del pago simulado'), { target: { value: 'RECHAZADO' } })
+        fireEvent.click(screen.getByRole('button', { name: 'PAGAR' }))
+        expect(await screen.findByRole('alert')).toHaveTextContent('Pago rechazado')
+        expect(screen.queryByText('Compra exitosa')).not.toBeInTheDocument()
+        expect(JSON.parse(localStorage.getItem('carrito'))).toHaveLength(1)
+        expect(screen.getByLabelText('Dirección')).toHaveValue('Calle 123')
+    })
+
+    it('una falla de conexión no vacía el carrito ni crea confirmación ficticia', async () => {
+        prepararCarrito(); prepararSesion()
+        crearBoleta.mockRejectedValue({ request: {}, message: 'Network Error' })
+        renderizarCarrito(); completarEntrega()
+        fireEvent.click(screen.getByRole('button', { name: 'PAGAR' }))
+        expect(await screen.findByRole('alert')).toHaveTextContent('Problema de conexión')
+        expect(JSON.parse(localStorage.getItem('carrito'))).toHaveLength(1)
+        expect(screen.queryByText('Compra exitosa')).not.toBeInTheDocument()
+    })
+})

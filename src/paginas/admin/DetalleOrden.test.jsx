@@ -26,3 +26,26 @@ describe('J3-09 detalle de orden', () => {
         expect(await screen.findByRole('alert')).toHaveTextContent('No se encontró la orden')
     })
 })
+
+describe('J4-05 - datos históricos de entrega', () => {
+    it('muestra entrega registrada sin mezclarla con el perfil actual', async () => {
+        obtenerBoleta.mockResolvedValue({
+            id: 6, fecha: '2026-12-14T12:00:00', subtotal: 45000, descuento: 0, total: 45000,
+            entrega: { destinatario: 'Ana Pérez', direccion: 'Los Aromos 123', region: 'Región Metropolitana de Santiago', comuna: 'Melipilla', telefono: '+56912345678' },
+            detalle: [{ codigo: 'TC001', nombre: 'Torta chocolate', cantidad: 1, precioUnitario: 45000, subtotal: 45000 }]
+        })
+        mostrar()
+        const entrega = await screen.findByRole('region', { name: 'Datos de entrega' })
+        expect(entrega).toHaveTextContent('Ana Pérez')
+        expect(entrega).toHaveTextContent('Los Aromos 123')
+        expect(entrega).toHaveTextContent('Melipilla')
+        expect(entrega).toHaveTextContent('+56912345678')
+    })
+
+    it('admite boletas antiguas sin datos de entrega', async () => {
+        obtenerBoleta.mockResolvedValue({ id: 3, subtotal: 1000, descuento: 0, total: 1000, detalle: [] })
+        mostrar()
+        expect(await screen.findByText('Boleta:')).toBeInTheDocument()
+        expect(screen.queryByRole('region', { name: 'Datos de entrega' })).not.toBeInTheDocument()
+    })
+})

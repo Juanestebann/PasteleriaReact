@@ -1,3 +1,4 @@
+import DatosEntregaBoleta from '../../componentes/moleculas/DatosEntregaBoleta'
 import { useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { obtenerBoleta } from '../../servicios/boletas'
@@ -42,6 +43,7 @@ function DetalleOrden() {
                     <>
                         <p><strong>Boleta:</strong> #{boleta.id}</p>
                         <p><strong>Fecha:</strong> {fechaOrden(boleta.fecha)}</p>
+                        <DatosEntregaBoleta entrega={boleta.entrega} />
                         <div className="tabla-contenedor">
                             <table className="tabla-admin">
                                 <thead><tr><th scope="col">Código</th><th scope="col">Producto</th><th scope="col">Cantidad</th><th scope="col">Precio unitario</th><th scope="col">Subtotal</th></tr></thead>
