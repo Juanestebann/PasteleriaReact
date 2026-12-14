@@ -29,3 +29,12 @@ export function esVendedor(usuario) {
 export function esPersonalInterno(usuario) {
     return esAdministrador(usuario) || esVendedor(usuario)
 }
+
+// Los visitantes pueden preparar un carrito; únicamente CLIENTE puede pagar.
+export function puedeUsarCarrito(usuario) {
+    return !usuario || obtenerRol(usuario) === ROLES.CLIENTE
+}
+
+export function puedeComprar(usuario) {
+    return obtenerRol(usuario) === ROLES.CLIENTE
+}

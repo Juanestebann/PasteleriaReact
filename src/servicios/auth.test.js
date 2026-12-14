@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import api from './api'
-import { login, registrar, refrescar, obtenerUsuarioActual } from './auth'
+import { login, registrar, refrescar, obtenerUsuarioActual, cerrarSesionRemota } from './auth'
 
 // Se reemplaza la instancia de axios: las pruebas no llaman a la API real
 vi.mock('./api', () => ({ default: { post: vi.fn(), get: vi.fn() } }))
@@ -34,6 +34,12 @@ describe('S3-09 - servicio auth.js', () => {
         expect(enviado.fechaNacimiento).toBeNull()
         expect(enviado).not.toHaveProperty('confirmarContrasena')
         expect(enviado).not.toHaveProperty('tipoUsuario')
+    })
+
+    it('J4-04 revoca el refresh token al cerrar sesión', async () => {
+        api.post.mockResolvedValue({ status: 204 })
+        await cerrarSesionRemota('refresh-actual')
+        expect(api.post).toHaveBeenCalledWith('/auth/logout', { refreshToken: 'refresh-actual' })
     })
 
     it('refrescar y obtenerUsuarioActual usan sus rutas', async () => {

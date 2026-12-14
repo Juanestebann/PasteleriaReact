@@ -39,3 +39,8 @@ export async function obtenerUsuarioActual(accessToken) {
     })
     return respuesta.data
 }
+// S4-02: revocación del refresh token en el backend.
+export async function cerrarSesionRemota(refreshToken) {
+    if (!refreshToken) return
+    await api.post('/auth/logout', { refreshToken })
+}

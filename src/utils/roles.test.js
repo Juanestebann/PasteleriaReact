@@ -20,3 +20,20 @@ describe('J3-07 - Roles compartidos con backend', () => {
         expect(obtenerRol({ rol: 'OTRO' })).toBe(null)
     })
 })
+
+import { puedeUsarCarrito, puedeComprar } from './roles'
+
+describe('J4-04 - permiso centralizado de compra', () => {
+    it('permite carrito para visitante y cliente, compra solo para cliente', () => {
+        expect(puedeUsarCarrito(null)).toBe(true)
+        expect(puedeComprar(null)).toBe(false)
+        expect(puedeUsarCarrito({ rol: 'CLIENTE' })).toBe(true)
+        expect(puedeComprar({ rol: 'CLIENTE' })).toBe(true)
+    })
+    it('bloquea administrador y vendedor', () => {
+        for (const rol of ['ADMINISTRADOR', 'VENDEDOR']) {
+            expect(puedeUsarCarrito({ rol })).toBe(false)
+            expect(puedeComprar({ rol })).toBe(false)
+        }
+    })
+})

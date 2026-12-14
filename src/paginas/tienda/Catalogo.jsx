@@ -1,3 +1,4 @@
+import { puedeUsarCarrito } from '../../utils/roles'
 
 import { useSearchParams } from 'react-router'
 import TarjetaProducto from '../../componentes/moleculas/TarjetaProducto'
@@ -19,7 +20,7 @@ const categoriasIniciales = [
     { codigo: 'especiales', nombre: 'Tortas Especiales' }
 ]
 
-function Catalogo({ productos: _productos }) {
+function Catalogo({ productos: _productos, sesion = null }) {
     const [searchParams, setSearchParams] = useSearchParams()
     const [mensajeCarrito, setMensajeCarrito] = useState('')
     const [categorias, setCategorias] = useState(categoriasIniciales)
@@ -119,6 +120,7 @@ function Catalogo({ productos: _productos }) {
     }
 
     function manejarAgregar(producto) {
+        if (!puedeUsarCarrito(sesion)) return
         const carritoActual = leerCarrito()
         const carritoNuevo = agregarProducto(
             carritoActual,
@@ -277,7 +279,7 @@ function Catalogo({ productos: _productos }) {
                                 <TarjetaProducto
                                     producto={producto}
                                     variante="catalogo"
-                                    onAgregar={manejarAgregar}
+                                    onAgregar={puedeUsarCarrito(sesion) ? manejarAgregar : undefined}
                                 />
                             </div>
                         ))}

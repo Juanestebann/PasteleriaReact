@@ -1,3 +1,4 @@
+import { puedeUsarCarrito } from '../../utils/roles'
 
 import { Link } from 'react-router'
 import { useState } from 'react'
@@ -9,11 +10,12 @@ import TarjetaBlogInicio from '../../componentes/moleculas/TarjetaBlogInicio'
 import blogs from '../../datos/blogs'
 import { leerProductos } from '../../utils/productos'
 
-function Inicio({ productos }) {
+function Inicio({ productos, sesion = null }) {
     const productosDestacados = (productos ?? leerProductos()).slice(0, 8)
     const [mensajeCarrito, setMensajeCarrito] = useState('')
 
     function manejarAgregar(producto) {
+        if (!puedeUsarCarrito(sesion)) return
         const carritoActual = leerCarrito()
         const carritoNuevo = agregarProducto(carritoActual, producto, 1)
 
@@ -101,7 +103,7 @@ function Inicio({ productos }) {
                             <TarjetaProducto
                                 producto={producto}
                                 variante="catalogo"
-                                onAgregar={manejarAgregar}
+                                onAgregar={puedeUsarCarrito(sesion) ? manejarAgregar : undefined}
                             />
                         </div>
                     ))}

@@ -1,3 +1,4 @@
+import { puedeUsarCarrito } from '../../utils/roles'
 
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
@@ -5,7 +6,7 @@ import { agregarProducto } from '../../utils/carrito'
 import { leerCarrito, guardarCarrito } from '../../utils/almacenamiento'
 import { leerProductos } from '../../utils/productos'
 
-function DetalleProducto({ productos }) {
+function DetalleProducto({ productos, sesion = null }) {
     const inventario = productos ?? leerProductos()
     const { codigo } = useParams()
     const [cantidad, setCantidad] = useState(1)
@@ -16,7 +17,7 @@ function DetalleProducto({ productos }) {
     )
 
     function manejarAgregarCarrito() {
-        if (!producto || cantidadMaxima === 0) return
+        if (!puedeUsarCarrito(sesion) || !producto || cantidadMaxima === 0) return
         const carritoActual = leerCarrito()
         const carritoNuevo = agregarProducto(carritoActual, producto, Math.min(cantidad, cantidadMaxima))
         if (carritoNuevo === carritoActual) {
@@ -125,7 +126,7 @@ function DetalleProducto({ productos }) {
                                 onChange={evento =>
                                     setCantidad(Number(evento.target.value))
                                 }
-                                disabled={cantidadMaxima === 0}
+                                disabled={cantidadMaxima === 0 || !puedeUsarCarrito(sesion)}
                             >
                                 {Array.from(
                                     { length: cantidadMaxima },
@@ -146,7 +147,7 @@ function DetalleProducto({ productos }) {
                             className="btn btn-compra"
                             type="button"
                             onClick={manejarAgregarCarrito}
-                            disabled={cantidadMaxima === 0}
+                            disabled={cantidadMaxima === 0 || !puedeUsarCarrito(sesion)}
                         >
                             Añadir al carrito
                         </button>

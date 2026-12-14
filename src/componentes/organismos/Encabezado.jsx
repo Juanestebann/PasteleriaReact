@@ -1,5 +1,5 @@
 import { Link, NavLink } from 'react-router'
-import { esPersonalInterno, esVendedor, obtenerRol, ROLES } from '../../utils/roles'
+import { puedeUsarCarrito, esPersonalInterno, esVendedor, obtenerRol, ROLES } from '../../utils/roles'
 
 function Encabezado({
     usuario = null,
@@ -56,7 +56,7 @@ function Encabezado({
                     </section>
 
                     {/* CARRITO */}
-                    <Link
+                    {puedeUsarCarrito(usuario) && <Link
                         className="boton-icono"
                         to="/carrito"
                         aria-label={`Ver carrito, ${cantidadCarrito} productos`}
@@ -67,7 +67,7 @@ function Encabezado({
                             <circle cx="17" cy="20" r="1.6" fill="currentColor" />
                         </svg>
                         <span className="contador-carrito">{cantidadCarrito}</span>
-                    </Link>
+                    </Link>}
                 </section>
 
                 {/* ESTADO DE SESIÓN */}

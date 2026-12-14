@@ -33,7 +33,9 @@ import { leerProductos, guardarProductos } from './utils/productos'
 import { crearSesionDesdeApi } from './utils/usuarios'
 import InicioAdmin from './paginas/admin/InicioAdmin'
 import { obtenerProductos } from './servicios/productosApi'
-import { obtenerUsuarioActual, refrescar } from './servicios/auth'
+import { obtenerUsuarioActual, cerrarSesionRemota } from './servicios/auth'
+import { renovarSesion } from './servicios/renovacion'
+import { puedeUsarCarrito } from './utils/roles'
 import {
   CLAVE_SESION_JWT,
   leerSesion,
@@ -158,18 +160,13 @@ function App() {
         let tokens = guardada
 
         if (tokenVencido(tokens.accessToken)) {
-          const respuesta = await refrescar(tokens.refreshToken)
+          const respuesta = await renovarSesion(tokens.refreshToken)
 
           if (!respuesta?.accessToken) {
             throw new Error('Respuesta de renovación inválida')
           }
 
-          tokens = {
-            accessToken: respuesta.accessToken,
-            refreshToken:
-              respuesta.refreshToken || tokens.refreshToken,
-            usuario: respuesta.usuario || tokens.usuario,
-          }
+          tokens = respuesta
         }
 
         // El interceptor también puede renovar el token
@@ -179,29 +176,14 @@ function App() {
         if (!activo || version !== versionSesion.current) return
 
         const actual = leerSesion()
+        // El logout siempre gana frente a una respuesta tardía.
+        if (!actual?.refreshToken) return
+        // Si otra petición ya rotó el token, conservamos el más reciente.
+        const mismaIdentidad = actual.usuario?.correo === guardada.usuario?.correo
+        if (!mismaIdentidad) return
 
-        // No revivir una sesión cerrada mientras
-        // se estaba consultando la API.
-        if (
-          actual &&
-          actual.refreshToken !== guardada.refreshToken &&
-          actual.refreshToken !== tokens.refreshToken
-        ) {
-          return
-        }
-
-        if (!actual && !tokenVencido(guardada.accessToken)) return
-
-        const confirmada = leerSesion()
-
-        const definitiva =
-          confirmada?.accessToken &&
-            confirmada.refreshToken === tokens.refreshToken
-            ? confirmada
-            : tokens
-
-        guardarSesion({ ...definitiva, usuario })
-        setSesion(usuarioVisible(usuario, definitiva))
+        guardarSesion({ ...actual, usuario })
+        setSesion(usuarioVisible(usuario, actual))
         setAvisoSesion('')
       } catch {
         if (activo && version === versionSesion.current) {
@@ -242,10 +224,13 @@ function App() {
         setCargandoSesion(false)
         navegar('/', { replace: true })
       } else {
-        // Una nueva sesión en otra pestaña se validará al recargar.
-        setSesion(null)
-        setCargandoSesion(true)
-        window.location.reload()
+        // Actualizaciones de tokens mantienen la identidad ya validada.
+        // Un inicio de sesión distinto exige validar /auth/me.
+        // Las pestañas con otra identidad vuelven a validar al recargar.
+        // Una rotación solo actualiza los tokens almacenados.
+        if (sesion?.correo !== guardada.usuario?.correo) {
+          window.location.reload()
+        }
       }
     }
 
@@ -268,7 +253,7 @@ function App() {
         sesionExpirada
       )
     }
-  }, [navegar])
+  }, [navegar, sesion?.correo])
 
   // S3-09: guardar tokens en la clave única
   // que utilizan los interceptores.
@@ -300,7 +285,10 @@ function App() {
 
   function cerrarSesion() {
     ++versionSesion.current
+    const refreshToken = leerSesion()?.refreshToken
     borrarSesion()
+    // Revocación remota sin retrasar el cierre de sesión local.
+    void cerrarSesionRemota(refreshToken).catch(() => { })
     setSesion(null)
     setAvisoSesion('')
     setCargandoSesion(false)
@@ -332,20 +320,22 @@ function App() {
         >
           <Route
             index
-            element={<Inicio productos={productos} />}
+            element={<Inicio productos={productos} sesion={sesion} />}
           />
 
           <Route
             path="productos"
-            element={<Catalogo productos={productos} />}
+            element={<Catalogo productos={productos} sesion={sesion} />}
           />
 
           <Route
             path="producto/:codigo"
-            element={<DetalleProducto productos={productos} />}
+            element={<DetalleProducto productos={productos} sesion={sesion} />}
           />
 
-          <Route path="carrito" element={<Carrito key="carrito" productos={productos} sesion={sesion} />} />
+          <Route element={<RutaProtegida sesion={sesion} permitirVisitante perfilesPermitidos={['Cliente']} />}>
+            <Route path="carrito" element={<Carrito key="carrito" productos={productos} sesion={sesion} />} />
+          </Route>
           <Route element={<RutaProtegida sesion={sesion} perfilesPermitidos={['Cliente']} />}>
             <Route
               path="checkout"

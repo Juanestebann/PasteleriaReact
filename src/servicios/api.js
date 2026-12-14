@@ -1,6 +1,7 @@
-
 import axios from 'axios'
-import { leerSesion, guardarSesion, borrarSesion } from './sesion'
+
+import { leerSesion, borrarSesion } from './sesion'
+import { renovarSesion } from './renovacion'
 
 const api = axios.create({
     baseURL: 'http://localhost:8080/api/v1',
@@ -9,7 +10,6 @@ const api = axios.create({
     }
 })
 
-let promesaRenovacion = null
 
 api.interceptors.request.use((config) => {
     const sesion = leerSesion()
@@ -27,7 +27,7 @@ api.interceptors.response.use(
         const peticionOriginal = error.config
         const ruta = peticionOriginal?.url || ''
 
-        const esLoginORefresh = /\/auth\/(login|refresh)(?:[/?#]|$)/.test(ruta)
+        const esLoginORefresh = /\/auth\/(login|refresh|logout)(?:[/?#]|$)/.test(ruta)
 
         if (
             error.response?.status !== 401 ||
@@ -48,34 +48,9 @@ api.interceptors.response.use(
             return Promise.reject(error)
         }
 
-        if (!promesaRenovacion) {
-            const renovacion = axios.post(
-                `${api.defaults.baseURL}/auth/refresh`,
-                { refreshToken: sesion.refreshToken }
-            ).then(({ data }) => {
-                const sesionActual = leerSesion()
-
-                if (sesionActual?.refreshToken !== sesion.refreshToken) {
-                    throw new Error('La sesión cambió durante la renovación')
-                }
-
-                const nuevaSesion = {
-                    accessToken: data.accessToken,
-                    refreshToken: data.refreshToken || sesion.refreshToken,
-                    usuario: data.usuario || sesion.usuario
-                }
-
-                guardarSesion(nuevaSesion)
-                return nuevaSesion.accessToken
-            })
-
-            promesaRenovacion = renovacion.finally(() => {
-                promesaRenovacion = null
-            })
-        }
-
         try {
-            const nuevoToken = await promesaRenovacion
+            const nuevaSesion = await renovarSesion(sesion.refreshToken)
+            const nuevoToken = nuevaSesion.accessToken
 
             peticionOriginal.headers.set(
                 'Authorization',
