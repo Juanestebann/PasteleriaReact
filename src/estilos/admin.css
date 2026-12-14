@@ -702,8 +702,7 @@
 }
 
 .acciones-tabla {
-    display: inline-flex;
-    gap: 8px;
+    min-width: 0;
 }
 
 /* Estado vacío con ícono y botón para limpiar filtros */
@@ -764,6 +763,11 @@
 
     .tabla-usuarios td:last-child {
         border-bottom: none;
+        flex-wrap: wrap;
+    }
+
+    .tabla-usuarios td[data-label="Acciones"] .acciones-tabla {
+        width: 100%;
     }
 
     /* La etiqueta de cada dato sale del atributo data-label del JSX */
@@ -1115,7 +1119,14 @@
 }
 
 .productos-admin-react .listado-productos-admin {
+    min-width: 0;
     overflow: hidden;
+}
+
+.productos-admin-react .listado-productos-admin .table-responsive {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
 }
 
 .productos-admin-react #productos-listado-header {

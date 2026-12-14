@@ -2542,3 +2542,94 @@ header:has(> #marca) .boton-salir:hover {
         padding: 25px 15px;
     }
 }
+
+/* =========================================
+   C4-03: RESPONSIVIDAD CON BOOTSTRAP
+   Catálogo de productos
+   ========================================= */
+
+#productos-completos {
+    display: flex;
+    flex-wrap: wrap;
+    grid-template-columns: none;
+    gap: 0;
+    margin-left: 0;
+    margin-right: 0;
+}
+
+#productos-completos > .col {
+    min-width: 0;
+    display: flex;
+}
+
+#productos-completos > .col > .producto-completo {
+    width: 100%;
+    height: 100%;
+}
+
+#productos-completos .producto-completo img {
+    max-width: 100%;
+}
+
+#productos-completos .acciones-producto {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+}
+
+/* Adaptación adicional para celulares */
+
+@media (max-width: 575.98px) {
+
+    #productos-completos .producto-completo {
+        padding: 12px;
+    }
+
+    #categorias {
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+}
+
+/* =========================================
+   C4-03: RESPONSIVIDAD CON BOOTSTRAP
+   Productos destacados de Inicio
+   ========================================= */
+
+#catalogo #productos {
+    display: flex;
+    flex-wrap: wrap;
+    grid-template-columns: none;
+    gap: 0;
+    margin-left: 0;
+    margin-right: 0;
+}
+
+#catalogo #productos > .col {
+    min-width: 0;
+    display: flex;
+}
+
+#catalogo #productos .producto-completo {
+    width: 100%;
+    height: 100%;
+}
+
+#catalogo #productos .producto-completo img {
+    max-width: 100%;
+}
+
+#catalogo #productos .acciones-producto {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 10px;
+}
+
+@media (max-width: 575.98px) {
+
+    #catalogo #productos .producto-completo {
+        padding: 12px;
+    }
+}

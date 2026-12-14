@@ -37,6 +37,7 @@ function ProductosAdmin({
 
     // Compatibilidad con App.jsx anterior y pruebas originales.
     const usaProductosExternos = Array.isArray(productos)
+
     const inventario = usaProductosExternos
         ? productos
         : productosApi
@@ -61,6 +62,7 @@ function ProductosAdmin({
                 }
 
                 setProductosApi(respuesta)
+
             } catch (errorProductos) {
                 if (!activo) return
 
@@ -70,6 +72,7 @@ function ProductosAdmin({
                 )
 
                 setError('No se pudieron cargar los productos.')
+
             } finally {
                 if (activo) {
                     setCargando(false)
@@ -82,6 +85,7 @@ function ProductosAdmin({
         return () => {
             activo = false
         }
+
     }, [usaProductosExternos, intentos])
 
     function reintentarCarga() {
@@ -119,12 +123,13 @@ function ProductosAdmin({
                 actuales.filter(actual => actual.id !== producto.id)
             )
 
-            // C3-07: sincroniza Inicio, Detalle y el inventario
-            // compartido de App.jsx con la información del backend.
+            // C3-07: sincronización del inventario.
             window.dispatchEvent(
                 new Event(EVENTO_INVENTARIO_ACTUALIZADO)
             )
+
         } catch (errorEliminacion) {
+
             console.error(
                 'No se pudo eliminar el producto:',
                 errorEliminacion
@@ -145,6 +150,7 @@ function ProductosAdmin({
                     'No se pudo eliminar el producto. Inténtalo nuevamente.'
                 )
             }
+
         } finally {
             setEliminandoCodigo('')
         }
@@ -157,10 +163,13 @@ function ProductosAdmin({
     ).length
 
     const categorias = [
-        ...new Set(inventario.map(producto => producto.categoria))
+        ...new Set(
+            inventario.map(producto => producto.categoria)
+        )
     ]
 
     const productosFiltrados = inventario.filter(producto => {
+
         const texto = normalizar(
             `${producto.codigo} ${producto.nombre}`
         )
@@ -180,17 +189,21 @@ function ProductosAdmin({
 
     return (
         <div className="productos-admin-react">
+
+            {/* PRESENTACIÓN */}
             <section
                 id="productos-presentacion"
                 className="panel panel-presentacion"
             >
                 <h2>Gestión de productos</h2>
+
                 <p>
                     Consulta el inventario, revisa el stock y administra
                     los productos disponibles en la pastelería.
                 </p>
             </section>
 
+            {/* RESUMEN */}
             <section
                 id="productos-resumen"
                 aria-label="Resumen de productos"
@@ -224,12 +237,14 @@ function ProductosAdmin({
                 </article>
             </section>
 
+            {/* BÚSQUEDA Y FILTROS */}
             <section
                 id="productos-filtro"
                 className="panel herramientas-productos-admin"
                 aria-label="Herramientas de productos"
             >
                 <div className="busqueda-productos-admin">
+
                     <label htmlFor="buscar-producto-admin">
                         Buscar producto
                     </label>
@@ -247,6 +262,7 @@ function ProductosAdmin({
                 </div>
 
                 <div className="filtro-categoria-productos">
+
                     <label htmlFor="filtrar-producto-admin">
                         Filtrar productos
                     </label>
@@ -287,10 +303,13 @@ function ProductosAdmin({
                         + Nuevo producto
                     </Link>
                 )}
+
             </section>
 
+            {/* MENSAJES DE ERROR */}
             {error && (
                 <div className="panel" role="alert">
+
                     <p>{error}</p>
 
                     {!usaProductosExternos && (
@@ -302,22 +321,37 @@ function ProductosAdmin({
                             Reintentar
                         </button>
                     )}
+
                 </div>
             )}
 
+            {/* LISTADO DE PRODUCTOS */}
             <section className="panel listado-productos-admin">
+
                 <div id="productos-listado-header">
                     <h2>Productos registrados</h2>
-                    <p>Inventario disponible en el sistema.</p>
+
+                    <p>
+                        Inventario disponible en el sistema.
+                    </p>
                 </div>
 
                 {cargando ? (
+
                     <p role="status">
                         Cargando productos...
                     </p>
+
                 ) : (
+
                     <>
-                        <div className="tabla-contenedor">
+                        {/* C4-03: Tabla responsiva con Bootstrap */}
+                        <div
+                            className="table-responsive"
+                            tabIndex={0}
+                            role="region"
+                            aria-label="Tabla de productos registrados"
+                        >
                             <table
                                 id="tabla-productos"
                                 className="tabla-admin"
@@ -337,7 +371,9 @@ function ProductosAdmin({
                                 </thead>
 
                                 <tbody>
+
                                 {productosFiltrados.map(producto => {
+
                                     const sinStock =
                                         producto.stock === 0
 
@@ -353,6 +389,7 @@ function ProductosAdmin({
 
                                     return (
                                         <tr key={producto.codigo}>
+
                                             <td>
                                                 <img
                                                     className="imagen-producto-admin"
@@ -404,7 +441,9 @@ function ProductosAdmin({
 
                                             <td>
                                                 <div className="celda-acciones">
+
                                                     {puedeGestionar ? (
+
                                                         <>
                                                             <Link
                                                                 to={`/admin/productos/${producto.codigo}/editar`}
@@ -430,16 +469,21 @@ function ProductosAdmin({
                                                                     : 'Eliminar'}
                                                             </button>
                                                         </>
+
                                                     ) : (
+
                                                         <span>
                                                                 Solo lectura
                                                             </span>
                                                     )}
+
                                                 </div>
                                             </td>
+
                                         </tr>
                                     )
                                 })}
+
                                 </tbody>
                             </table>
                         </div>
@@ -451,7 +495,9 @@ function ProductosAdmin({
                         )}
                     </>
                 )}
+
             </section>
+
         </div>
     )
 }

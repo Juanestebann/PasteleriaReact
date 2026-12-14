@@ -1,8 +1,8 @@
+
 import { Link } from 'react-router'
 import { useState } from 'react'
 import { agregarProducto } from '../../utils/carrito'
 import { leerCarrito, guardarCarrito } from '../../utils/almacenamiento'
-
 
 import TarjetaProducto from '../../componentes/moleculas/TarjetaProducto'
 import TarjetaBlogInicio from '../../componentes/moleculas/TarjetaBlogInicio'
@@ -28,85 +28,105 @@ function Inicio({ productos }) {
             setMensajeCarrito('No se pudo guardar el carrito. Inténtalo de nuevo.')
         }
     }
+
     return (
         <>
             {/* SECCIÓN PRINCIPAL */}
-            <section id="principal">
-                <article id="principal-texto">
+            <section id="principal" aria-labelledby="titulo-principal">
+                <header id="principal-texto">
                     <p className="texto-dorado">
                         Café, momentos y dulzura
                     </p>
 
-                    <h2>
+                    <h1 id="titulo-principal">
                         Disfruta lo mejor de nuestra pastelería
-                    </h2>
+                    </h1>
 
                     <p>
                         Donde la tradición se transforma en
                         momentos dulces e inolvidables.
                     </p>
 
-                    <section id="botones-principal">
+                    <div id="botones-principal">
                         <Link className="boton-dorado" to="/productos">
                             Ver carta
                         </Link>
-                    </section>
-                </article>
+                    </div>
+                </header>
             </section>
+
             {/* BENEFICIOS */}
-            <section id="beneficios">
+            <section id="beneficios" aria-label="Nuestros beneficios">
+
                 <article className="beneficio">
-                    <h3>🎂 Repostería artesanal</h3>
+                    <h2>🎂 Repostería artesanal</h2>
                     <p>
                         Hecha cada día con ingredientes naturales.
                     </p>
                 </article>
 
                 <article className="beneficio">
-                    <h3>📦 Pide por WhatsApp</h3>
+                    <h2>📦 Pide por WhatsApp</h2>
                     <p>
                         Haz tu pedido fácil y rápido desde tu celular.
                     </p>
                 </article>
-                {/* BENEFICIO 3: VISÍTANOS */}
+
                 <article className="beneficio">
-                    <h3>📍 Visítanos</h3>
+                    <h2>📍 Visítanos</h2>
                     <p>
                         Contamos con varias sucursales para ti.
                     </p>
                 </article>
+
             </section>
 
             {/* CATÁLOGO */}
-            <section id="catalogo">
-                <h2>Explora nuestra carta</h2>
+            <section id="catalogo" aria-labelledby="titulo-catalogo">
 
-                {/* PRODUCTOS DESTACADOS */}
-                <section id="productos">
+                <h2 id="titulo-catalogo">
+                    Explora nuestra carta
+                </h2>
+
+                {/* C4-03: Productos destacados con Bootstrap */}
+                <div
+                    id="productos"
+                    className="row row-cols-1 row-cols-md-2 row-cols-lg-4 g-3"
+                >
                     {productosDestacados.map((producto) => (
-                        <TarjetaProducto
+                        <div
                             key={producto.codigo}
-                            producto={producto}
-                            variante="catalogo"
-                            onAgregar={manejarAgregar}
-                        />
+                            className="col d-flex"
+                        >
+                            <TarjetaProducto
+                                producto={producto}
+                                variante="catalogo"
+                                onAgregar={manejarAgregar}
+                            />
+                        </div>
                     ))}
-                </section>
-                {mensajeCarrito && <p role="status">{mensajeCarrito}</p>}
+                </div>
 
-                {/* VER TODOS LOS PRODUCTOS */}
-                <section id="ver-todos-productos">
+                {mensajeCarrito && (
+                    <p role="status">{mensajeCarrito}</p>
+                )}
+
+                <div id="ver-todos-productos">
                     <Link
                         className="boton-dorado boton-ver-todos"
                         to="/productos"
                     >
                         Ver todos los productos
                     </Link>
-                </section>
+                </div>
+
             </section>
 
             {/* NOVEDADES Y PROMOCIONES */}
-            <section id="novedades">
+            <section
+                id="novedades"
+                aria-label="Novedades y promociones"
+            >
 
                 {/* PROMOCIÓN */}
                 <article id="promocion">
@@ -117,7 +137,7 @@ function Inicio({ productos }) {
 
                     <p>
                         Regístrate con el código{' '}
-                        <b>FELICES50</b>
+                        <strong>FELICES50</strong>
                         {' '}y recibe beneficios especiales.
                     </p>
 
@@ -130,16 +150,20 @@ function Inicio({ productos }) {
 
                 </article>
 
-                {/* BLOGS: las mismas noticias de la página Blogs, en versión corta */}
-                <section id="blogs-home">
+                {/* BLOGS */}
+                <section
+                    id="blogs-home"
+                    aria-label="Últimos artículos del blog"
+                >
                     {blogs.map((blog) => (
-                        <TarjetaBlogInicio key={blog.id} blog={blog} />
+                        <TarjetaBlogInicio
+                            key={blog.id}
+                            blog={blog}
+                        />
                     ))}
                 </section>
 
             </section>
-
-
         </>
     )
 }

@@ -29,6 +29,7 @@ function Catalogo({ productos: _productos }) {
     const [intentos, setIntentos] = useState(0)
 
     const categoriaURL = searchParams.get('categoria') || 'todos'
+
     const categoriaSeleccionada = categorias.some(
         categoria => categoria.codigo === categoriaURL
     ) ? categoriaURL : 'todos'
@@ -119,17 +120,27 @@ function Catalogo({ productos: _productos }) {
 
     function manejarAgregar(producto) {
         const carritoActual = leerCarrito()
-        const carritoNuevo = agregarProducto(carritoActual, producto, 1)
+        const carritoNuevo = agregarProducto(
+            carritoActual,
+            producto,
+            1
+        )
 
         if (carritoNuevo === carritoActual) {
-            setMensajeCarrito(`No se pudo añadir ${producto.nombre}: se alcanzó el stock disponible.`)
+            setMensajeCarrito(
+                `No se pudo añadir ${producto.nombre}: se alcanzó el stock disponible.`
+            )
             return
         }
 
         if (guardarCarrito(carritoNuevo)) {
-            setMensajeCarrito(`${producto.nombre} añadido al carrito.`)
+            setMensajeCarrito(
+                `${producto.nombre} añadido al carrito.`
+            )
         } else {
-            setMensajeCarrito('No se pudo guardar el carrito. Inténtalo de nuevo.')
+            setMensajeCarrito(
+                'No se pudo guardar el carrito. Inténtalo de nuevo.'
+            )
         }
     }
 
@@ -137,7 +148,9 @@ function Catalogo({ productos: _productos }) {
     const productosFiltrados = inventario.filter(producto =>
         producto.nombre
             .toLocaleLowerCase('es-CL')
-            .includes(busqueda.trim().toLocaleLowerCase('es-CL'))
+            .includes(
+                busqueda.trim().toLocaleLowerCase('es-CL')
+            )
     )
 
     function cambiarCategoria(nuevaCategoria) {
@@ -173,6 +186,7 @@ function Catalogo({ productos: _productos }) {
     return (
         <main>
             <section id="catalogo-completo">
+
                 <h2>PRODUCTOS</h2>
 
                 <p>
@@ -224,15 +238,20 @@ function Catalogo({ productos: _productos }) {
                     </p>
                 )}
 
-                <p role="status" aria-live="polite">{mensajeCarrito}</p>
+                <p role="status" aria-live="polite">
+                    {mensajeCarrito}
+                </p>
 
                 {cargando ? (
                     <p role="status" aria-live="polite">
                         Cargando productos...
                     </p>
+
                 ) : error ? (
+
                     <div role="alert">
                         <p>{error}</p>
+
                         <button
                             type="button"
                             className="btn btn-primary"
@@ -241,28 +260,40 @@ function Catalogo({ productos: _productos }) {
                             Reintentar
                         </button>
                     </div>
+
                 ) : productosFiltrados.length > 0 ? (
+
+                    /* C4-03: Cuadrícula responsiva con Bootstrap */
                     <section
                         id="productos-completos"
+                        className="row row-cols-1 row-cols-md-2 row-cols-lg-4 g-3"
                         aria-label="Listado de productos"
                     >
                         {productosFiltrados.map(producto => (
-                            <TarjetaProducto
+                            <div
                                 key={producto.codigo}
-                                producto={producto}
-                                variante="catalogo"
-                                onAgregar={manejarAgregar}
-                            />
+                                className="col d-flex"
+                            >
+                                <TarjetaProducto
+                                    producto={producto}
+                                    variante="catalogo"
+                                    onAgregar={manejarAgregar}
+                                />
+                            </div>
                         ))}
                     </section>
+
                 ) : (
+
                     <p role="status">
                         No se encontraron productos para esta búsqueda.
                     </p>
                 )}
 
                 <details className="mt-4 mb-4">
-                    <summary>Buscar productos por nombre</summary>
+                    <summary>
+                        Buscar productos por nombre
+                    </summary>
 
                     <div className="mt-3">
                         <label
@@ -282,6 +313,7 @@ function Catalogo({ productos: _productos }) {
                         />
                     </div>
                 </details>
+
             </section>
         </main>
     )
