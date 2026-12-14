@@ -77,3 +77,50 @@ describe('S05 - FormularioLogin', () => {
         expect(await screen.findByRole('alert')).toHaveTextContent('No hay conexión con el servidor.')
     })
 })
+
+// S4-05: validación al salir del campo y foco (S4-04)
+describe('S4-05 - FormularioLogin validación en vivo', () => {
+
+    it('muestra el error del correo al salir del campo, sin apretar el botón', async () => {
+        const usuario = userEvent.setup()
+        render(<FormularioLogin onIniciarSesion={vi.fn()} />)
+
+        await usuario.type(screen.getByLabelText('Correo electrónico'), 'ana@hotmail.com')
+        await usuario.tab()
+
+        expect(screen.getByRole('alert')).toHaveTextContent('Ingrese un correo @duoc.cl')
+    })
+
+    it('mientras escribe por primera vez no muestra errores', async () => {
+        const usuario = userEvent.setup()
+        render(<FormularioLogin onIniciarSesion={vi.fn()} />)
+
+        await usuario.type(screen.getByLabelText('Correo electrónico'), 'ana@')
+
+        expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+    })
+
+    it('al corregir el campo el error desaparece mientras escribe', async () => {
+        const usuario = userEvent.setup()
+        render(<FormularioLogin onIniciarSesion={vi.fn()} />)
+
+        const correo = screen.getByLabelText('Correo electrónico')
+        await usuario.type(correo, 'ana@hotmail.com')
+        await usuario.tab()
+        await usuario.clear(correo)
+        await usuario.type(correo, 'ana@gmail.com')
+
+        // (la contraseña sí puede mostrar su error: el usuario ya pasó por ella)
+        expect(screen.queryByText(/Ingrese un correo @duoc.cl/)).not.toBeInTheDocument()
+    })
+
+    it('al enviar con errores lleva el foco al primer campo inválido', async () => {
+        const usuario = userEvent.setup()
+        render(<FormularioLogin onIniciarSesion={vi.fn()} />)
+
+        await usuario.type(screen.getByLabelText('Contraseña'), 'clave123')
+        await usuario.click(screen.getByRole('button', { name: 'Iniciar sesión' }))
+
+        expect(screen.getByLabelText('Correo electrónico')).toHaveFocus()
+    })
+})

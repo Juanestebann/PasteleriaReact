@@ -35,3 +35,36 @@ describe('FormularioContacto', () => {
         expect(screen.getByRole('status').textContent).toMatch(/todavía no está disponible/)
     })
 })
+
+// S4-05: ayudas, contador y foco (S4-04)
+describe('S4-05 - FormularioContacto accesible', () => {
+    it('muestra el contador de caracteres del mensaje', () => {
+        render(<FormularioContacto />)
+        fireEvent.change(screen.getByLabelText('Mensaje'), { target: { value: 'Hola mundo' } })
+        expect(screen.getByText('Entre 10 y 500 caracteres (10/500).')).toBeTruthy()
+    })
+
+    it('valida el correo al salir del campo', () => {
+        render(<FormularioContacto />)
+        const correo = screen.getByLabelText('Correo electrónico')
+        fireEvent.change(correo, { target: { value: 'juan@otro.cl' } })
+        fireEvent.blur(correo)
+        expect(screen.getByRole('alert').textContent).toMatch(/Ingrese un correo @duoc.cl/)
+    })
+
+    it('al enviar con errores lleva el foco al primer campo inválido', () => {
+        render(<FormularioContacto />)
+        fireEvent.change(screen.getByLabelText('Nombre completo'), { target: { value: 'Juan Núñez' } })
+        fireEvent.click(screen.getByRole('button', { name: /enviar mensaje/i }))
+        expect(document.activeElement).toBe(screen.getByLabelText('Correo electrónico'))
+    })
+
+    it('el asunto es opcional y no muestra error vacío', () => {
+        render(<FormularioContacto />)
+        fireEvent.change(screen.getByLabelText('Nombre completo'), { target: { value: 'Juan Núñez' } })
+        fireEvent.change(screen.getByLabelText('Correo electrónico'), { target: { value: 'juan@gmail.com' } })
+        fireEvent.change(screen.getByLabelText('Mensaje'), { target: { value: 'Consulta sobre productos' } })
+        fireEvent.click(screen.getByRole('button', { name: /enviar mensaje/i }))
+        expect(screen.queryByRole('alert')).toBeNull()
+    })
+})
