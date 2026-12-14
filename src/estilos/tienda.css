@@ -2474,3 +2474,71 @@ header:has(> #marca) .boton-salir:hover {
         padding: 17px;
     }
 }
+
+/* ===== C4-02: HTML semántico ===== */
+
+#principal-texto h1 {
+    font-size: 42px;
+    margin: 10px 0;
+}
+
+.beneficio h2 {
+    font-size: 20px;
+}
+
+/* ===== C4-02: Video embebido ===== */
+
+#video-pasteleria {
+    padding: 40px 20px;
+    background-color: var(--color-fondo-suave, #f8f3ed);
+    text-align: center;
+    color: var(--color-secundario, #5d4037);
+}
+
+#video-pasteleria h2 {
+    color: var(--color-principal, #5d4037);
+    margin-bottom: 15px;
+}
+
+#video-pasteleria p {
+    max-width: 700px;
+    margin: 0 auto 25px;
+    line-height: 1.6;
+}
+
+.video-contenedor {
+    max-width: 800px;
+    margin: 0 auto 15px;
+}
+
+.video-contenedor .ratio {
+    overflow: hidden;
+    border-radius: var(--radio-panel, 12px);
+    box-shadow: var(--sombra-panel, 0 4px 12px rgba(0, 0, 0, 0.12));
+    background-color: #30241e;
+}
+
+.video-contenedor iframe {
+    border: none;
+}
+
+.video-contenedor figcaption {
+    font-size: 14px;
+    margin-top: 15px;
+    color: var(--color-texto-suave, #795548);
+}
+
+#video-pasteleria a {
+    color: var(--color-principal, #5d4037);
+    text-decoration: underline;
+}
+
+@media (max-width: 576px) {
+    #principal-texto h1 {
+        font-size: 30px;
+    }
+
+    #video-pasteleria {
+        padding: 25px 15px;
+    }
+}
